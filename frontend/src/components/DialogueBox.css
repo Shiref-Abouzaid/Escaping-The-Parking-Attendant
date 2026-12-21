@@ -1,0 +1,23 @@
+.dialogue-box {
+  position: absolute;
+}
+
+.dialogue-box::before {
+  border-image-source: var(--pk-frame-panel);
+  /* The parent box itself stays see-through so the scene image shows behind
+     it; the chat bubbles inside (ChatBubble.css) are solid and unaffected. */
+  background-color: rgba(42, 33, 64, 0.4);
+}
+
+.dialogue-box__scroll {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.dialogue-box__messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

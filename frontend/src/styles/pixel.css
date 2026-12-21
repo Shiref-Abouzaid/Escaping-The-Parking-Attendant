@@ -1,0 +1,126 @@
+:root {
+  --pixel-purple-dusk: #241b35;
+  --pixel-purple-deep: #140f1e;
+  --pixel-purple-panel: #2e2344;
+  --pixel-purple-panel-light: #3c2d58;
+  --pixel-orange: #e8792b;
+  --pixel-orange-dark: #a84f17;
+  --pixel-mustard: #e0a438;
+  --pixel-mustard-dark: #a67521;
+  --pixel-cream: #f6e9c9;
+  --pixel-cream-dim: #cbb98f;
+  --pixel-red: #c13b3b;
+  --pixel-green: #5a9e4a;
+
+  --step: 4px;
+
+  /* --- Kawaii pixel-kit palette (restyle brief) --- */
+  --pk-sky: #6cc8f2;
+  --pk-sky-dark: #5196b6;
+  --pk-pink: #f27faf;
+  --pk-pink-dark: #b65f83;
+  --pk-purple: #b07be8;
+  --pk-purple-dark: #845cae;
+  --pk-peach: #ffc56e;
+  --pk-peach-dark: #bf9453;
+  --pk-panel: #2a2140;
+  --pk-panel-dark: #201930;
+  --pk-disabled: #b9b4c7;
+  --pk-disabled-dark: #8b8795;
+  --pk-outline: #1b1626;
+  --pk-shine: #ffffff;
+
+  /* Every sprite is a 12x12-unit source image (5-unit corners, a 2-unit
+     steady-state strip between them); see src/game/pixelSprite.js for the
+     exact per-pixel maps. --pk-zoom is the single integer scale factor
+     applied everywhere so pixels stay crisp and square. */
+  --pk-zoom: 3;
+  --pk-frame-width: calc(var(--pk-zoom) * 5px);
+  --pk-shadow-offset: calc(var(--pk-zoom) * 1px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+img,
+button,
+input {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+button,
+input {
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  outline: none;
+  font-family: var(--font-pixel-body);
+  font-variation-settings: var(--pixel-variation-body);
+  letter-spacing: 0;
+}
+
+button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Arabic text must never get letter-spacing: it breaks the joined letters. */
+* {
+  letter-spacing: 0;
+}
+
+.pixel-text-title {
+  font-family: var(--font-pixel-title);
+  font-variation-settings: var(--pixel-variation-title);
+  font-weight: 700;
+}
+
+/* Shared 9-slice pixel-sprite frame: every pixel-kit component's ::before
+   uses this exact construction (corners + edges from pixelSprite.js, baked-in
+   outline/shine/depth), plus the single hard drop-shadow pixel. Components
+   only need to set border-image-source + background-color per variant. */
+.pk-button::before,
+.pk-icon-button::before,
+.pk-panel::before,
+.pk-badge::before,
+.pk-input-frame::before,
+.dialogue-box::before,
+.chat-bubble::before,
+.dev-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-style: solid;
+  border-width: var(--pk-frame-width);
+  border-image-slice: 5;
+  border-image-width: var(--pk-frame-width);
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+  filter: drop-shadow(var(--pk-shadow-offset) var(--pk-shadow-offset) 0 var(--pk-outline));
+}
+
+.pixel-scrollbar-hide {
+  scrollbar-width: none;
+}
+.pixel-scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.pixel-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--pk-purple) var(--pk-outline);
+}
+.pixel-scrollbar::-webkit-scrollbar {
+  width: 10px;
+}
+.pixel-scrollbar::-webkit-scrollbar-track {
+  background: var(--pk-outline);
+}
+.pixel-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--pk-purple);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px var(--pk-outline);
+}

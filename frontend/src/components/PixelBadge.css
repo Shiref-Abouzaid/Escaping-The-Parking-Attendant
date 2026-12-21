@@ -1,0 +1,31 @@
+.pk-badge {
+  position: relative;
+  display: inline-flex;
+  padding: calc(var(--pk-frame-width) + 2px) calc(var(--pk-frame-width) + 6px);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pk-badge--purple::before {
+  border-image-source: var(--pk-frame-purple);
+  background-color: var(--pk-purple);
+}
+.pk-badge--sky::before {
+  border-image-source: var(--pk-frame-sky);
+  background-color: var(--pk-sky);
+}
+.pk-badge--peach::before {
+  border-image-source: var(--pk-frame-peach);
+  background-color: var(--pk-peach);
+}
+.pk-badge--pink::before {
+  border-image-source: var(--pk-frame-pink);
+  background-color: var(--pk-pink);
+}
+
+.pk-badge__label {
+  position: relative;
+  z-index: 1;
+  color: var(--pk-outline);
+}

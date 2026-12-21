@@ -1,0 +1,43 @@
+.pk-input-frame {
+  position: relative;
+  display: block;
+}
+
+.pk-input-frame::before {
+  border-image-source: var(--pk-frame-panel);
+  background-color: var(--pixel-purple-deep);
+}
+
+.pk-input-frame__shadow {
+  position: absolute;
+  inset: var(--pk-frame-width);
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.5) 3px, transparent 3px),
+    linear-gradient(to right, rgba(0, 0, 0, 0.5) 3px, transparent 3px);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.pk-input {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  background: none;
+  border: none;
+  color: var(--pixel-cream);
+  font-size: 16px;
+  padding: calc(var(--pk-frame-width) + 4px) calc(var(--pk-frame-width) + 12px);
+}
+
+.pk-input::placeholder {
+  color: var(--pixel-cream-dim);
+}
+
+.pk-input-frame:has(.pk-input:disabled)::before {
+  border-image-source: var(--pk-frame-disabled);
+  background-color: var(--pk-disabled);
+}
+.pk-input:disabled {
+  color: var(--pk-outline);
+}

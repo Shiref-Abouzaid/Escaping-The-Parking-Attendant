@@ -1,0 +1,66 @@
+.kit-page {
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  background: var(--pixel-purple-deep);
+}
+
+.kit-page__bg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.35;
+}
+
+.kit-page__content {
+  position: relative;
+  z-index: 1;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 16px 80px;
+  color: var(--pixel-cream);
+}
+
+.kit-page__content h1 {
+  font-family: var(--font-pixel-title);
+  font-variation-settings: var(--pixel-variation-title);
+  font-size: 22px;
+}
+
+.kit-page__note {
+  font-size: 12px;
+  color: var(--pixel-cream-dim);
+  max-width: 60ch;
+  line-height: 1.6;
+}
+
+.kit-page__row {
+  margin-top: 28px;
+}
+
+.kit-page__row h2 {
+  font-size: 14px;
+  color: var(--pk-peach);
+  margin-bottom: 10px;
+}
+
+.kit-page__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.kit-page__swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.kit-page__swatch-label {
+  font-size: 10px;
+  color: var(--pixel-cream-dim);
+}

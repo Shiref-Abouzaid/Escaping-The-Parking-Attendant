@@ -1,0 +1,22 @@
+.pk-panel {
+  position: relative;
+  color: var(--pixel-cream);
+}
+
+.pk-panel::before {
+  border-image-source: var(--pk-frame-panel);
+  background-color: var(--pk-panel-color, var(--pk-panel));
+}
+
+/* Content always keeps clear of the border-image's own footprint so text
+   never sits under the sprite's corners/edges; --padded adds breathing room
+   on top of that. */
+.pk-panel__content {
+  position: relative;
+  z-index: 1;
+  padding: var(--pk-frame-width);
+}
+
+.pk-panel__content--padded {
+  padding: calc(var(--pk-frame-width) + 10px);
+}

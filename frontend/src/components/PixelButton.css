@@ -1,0 +1,55 @@
+.pk-button {
+  position: relative;
+  border: none;
+  background: none;
+  padding: 5px 22px;
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.6;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* chrome (corners/edges/shine/depth/shadow) comes from the shared
+   .pk-button::before rule in pixel.css; only source + fill differ per variant */
+.pk-button::before {
+  border-image-source: var(--pk-frame-peach);
+  background-color: var(--pk-peach);
+}
+.pk-button--peach::before {
+  border-image-source: var(--pk-frame-peach);
+  background-color: var(--pk-peach);
+}
+.pk-button--sky::before {
+  border-image-source: var(--pk-frame-sky);
+  background-color: var(--pk-sky);
+}
+.pk-button--pink::before {
+  border-image-source: var(--pk-frame-pink);
+  background-color: var(--pk-pink);
+}
+.pk-button--purple::before {
+  border-image-source: var(--pk-frame-purple);
+  background-color: var(--pk-purple);
+}
+
+.pk-button__label {
+  position: relative;
+  z-index: 1;
+  color: var(--pk-outline);
+}
+
+.pk-button:active:not(:disabled) {
+  transform: translateY(var(--pk-shadow-offset));
+}
+
+.pk-button:disabled {
+  cursor: default;
+}
+.pk-button:disabled::before {
+  border-image-source: var(--pk-frame-disabled);
+  background-color: var(--pk-disabled);
+}
+.pk-button:disabled .pk-button__label {
+  color: var(--pk-outline);
+}

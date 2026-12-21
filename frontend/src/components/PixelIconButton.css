@@ -1,0 +1,46 @@
+.pk-icon-button {
+  position: relative;
+  border: none;
+  background: none;
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.pk-icon-button::before {
+  border-image-source: var(--pk-frame-purple);
+  background-color: var(--pk-purple);
+}
+.pk-icon-button--purple::before {
+  border-image-source: var(--pk-frame-purple);
+  background-color: var(--pk-purple);
+}
+.pk-icon-button--peach::before {
+  border-image-source: var(--pk-frame-peach);
+  background-color: var(--pk-peach);
+}
+
+.pk-icon-button__icon {
+  position: relative;
+  z-index: 1;
+  color: var(--pk-outline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pk-icon-button:active {
+  transform: translateY(var(--pk-shadow-offset));
+}
+
+.pk-icon-button:disabled {
+  cursor: default;
+}
+.pk-icon-button:disabled::before {
+  border-image-source: var(--pk-frame-disabled);
+  background-color: var(--pk-disabled);
+}

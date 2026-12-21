@@ -1,0 +1,27 @@
+.level-intro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 7, 15, 0.6);
+  z-index: 40;
+}
+
+.level-intro__panel > .pk-panel__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: calc(var(--pk-frame-width) + 14px) calc(var(--pk-frame-width) + 24px);
+}
+
+.level-intro__title {
+  font-size: 22px;
+  color: var(--pixel-mustard);
+}
+
+.level-intro__name {
+  font-size: 17px;
+  color: var(--pixel-cream);
+}

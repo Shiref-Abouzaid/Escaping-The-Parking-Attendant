@@ -1,0 +1,31 @@
+@import './styles/fonts.css';
+@import './styles/pixel.css';
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  -webkit-touch-callout: none;
+}
+
+body {
+  background: var(--pixel-purple-deep);
+  color: var(--pixel-cream);
+  font-family: var(--font-pixel-body);
+  font-variation-settings: var(--pixel-variation-body);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+#root {
+  height: 100dvh;
+  width: 100%;
+}
+
+a {
+  color: inherit;
+}

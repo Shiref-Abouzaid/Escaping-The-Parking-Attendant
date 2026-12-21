@@ -1,0 +1,61 @@
+.start-screen {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 30%, var(--pixel-purple-panel), var(--pixel-purple-deep));
+  overflow: hidden;
+}
+
+.start-screen__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.start-screen__content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 8% 6% calc(8% + env(safe-area-inset-bottom) + var(--footer-h, 0px));
+  text-align: center;
+  background: linear-gradient(to top, rgba(20, 15, 30, 0.9) 10%, rgba(20, 15, 30, 0.15) 60%, transparent 100%);
+}
+
+.start-screen__subtitle {
+  margin: 0;
+  color: var(--pixel-cream);
+  font-size: 27px;
+}
+
+.start-screen__error.pk-panel {
+  --pk-panel-color: var(--pixel-purple-deep);
+}
+.start-screen__error .pk-panel__content {
+  color: var(--pixel-red);
+  font-size: 12px;
+  padding: calc(var(--pk-frame-width) + 2px);
+}
+
+.start-screen__buttons {
+  display: flex;
+  flex-direction: column;
+  /* Generous gap, not just visual spacing: these are stacked, full-width
+     touch targets, so the gap is what keeps a thumb tap from landing on the
+     wrong button. */
+  gap: 16px;
+  width: 100%;
+  max-width: 320px;
+}
+
+.start-screen__buttons .pk-button {
+  /* ~52px tall tap target (recommended minimum is ~44px) — this is the
+     first, most important tap of the whole game, on a touch screen. */
+  padding-top: 14px;
+  padding-bottom: 14px;
+  font-size: 17px;
+}

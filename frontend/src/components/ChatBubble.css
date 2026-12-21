@@ -1,0 +1,94 @@
+.chat-bubble {
+  position: relative;
+  max-width: 82%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: calc(var(--pk-frame-width) + 6px) calc(var(--pk-frame-width) + 8px);
+  /* The display font (Handjet) is blocky and loses letter shapes at small
+     sizes — bumped up and weighted so the actual conversation reads easily,
+     not just the chrome around it. */
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--pk-outline);
+}
+
+.chat-bubble__tail {
+  position: absolute;
+  bottom: calc(var(--pk-shadow-offset) * -2);
+  width: 8px;
+  height: 8px;
+  background: var(--pk-fill);
+  box-shadow: 0 0 0 2px var(--pk-outline);
+  z-index: 1;
+}
+
+.chat-bubble--player {
+  align-self: flex-start;
+  --pk-fill: var(--pk-peach);
+}
+.chat-bubble--player::before {
+  border-image-source: var(--pk-frame-peach);
+  background-color: var(--pk-peach);
+}
+.chat-bubble--player .chat-bubble__tail {
+  right: 10px;
+}
+
+.chat-bubble--sayes {
+  align-self: flex-end;
+  --pk-fill: var(--pk-sky);
+}
+.chat-bubble--sayes::before {
+  border-image-source: var(--pk-frame-sky);
+  background-color: var(--pk-sky);
+}
+.chat-bubble--sayes .chat-bubble__tail {
+  left: 10px;
+}
+
+.chat-bubble__label {
+  position: relative;
+  z-index: 1;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+.chat-bubble--sayes .chat-bubble__label {
+  color: var(--dialogue-accent, var(--pk-outline));
+  opacity: 1;
+}
+
+.chat-bubble__text {
+  position: relative;
+  z-index: 1;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.chat-bubble--loading .chat-bubble__text {
+  min-width: 2em;
+}
+
+.dialogue-box__dots span {
+  animation: dialogue-dot 1.2s infinite;
+  opacity: 0.2;
+}
+.dialogue-box__dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dialogue-box__dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes dialogue-dot {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 1;
+  }
+}

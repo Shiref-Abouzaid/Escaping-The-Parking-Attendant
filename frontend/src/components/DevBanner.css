@@ -1,0 +1,24 @@
+.dev-banner {
+  position: fixed;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(92vw, 400px);
+  padding: calc(var(--pk-frame-width) + 4px) calc(var(--pk-frame-width) + 6px);
+  z-index: 9999;
+  pointer-events: none;
+}
+
+.dev-banner::before {
+  border-image-source: var(--pk-frame-red);
+  background-color: var(--pixel-red);
+}
+
+.dev-banner__text {
+  position: relative;
+  z-index: 1;
+  display: block;
+  color: var(--pixel-cream);
+  font-size: 11px;
+  text-align: center;
+}
