@@ -57,7 +57,6 @@ input {
   appearance: none;
   outline: none;
   font-family: var(--font-pixel-body);
-  font-variation-settings: var(--pixel-variation-body);
   letter-spacing: 0;
 }
 
@@ -77,7 +76,6 @@ button {
 
 .pixel-text-title {
   font-family: var(--font-pixel-title);
-  font-variation-settings: var(--pixel-variation-title);
   font-weight: 700;
 }
 

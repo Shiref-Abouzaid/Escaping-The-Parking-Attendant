@@ -25,7 +25,6 @@
 
 .kit-page__content h1 {
   font-family: var(--font-pixel-title);
-  font-variation-settings: var(--pixel-variation-title);
   font-size: 22px;
 }
 

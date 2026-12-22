@@ -5,11 +5,11 @@
   flex-direction: column;
   gap: 2px;
   padding: calc(var(--pk-frame-width) + 6px) calc(var(--pk-frame-width) + 8px);
-  /* The display font (Handjet) is blocky and loses letter shapes at small
-     sizes — bumped up and weighted so the actual conversation reads easily,
-     not just the chrome around it. */
+  /* The pixel display font loses letter shapes at small sizes — bumped up
+     and weighted so the actual conversation reads easily, not just the
+     chrome around it. */
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.6;
   color: var(--pk-outline);
 }

@@ -16,7 +16,6 @@ body {
   background: var(--pixel-purple-deep);
   color: var(--pixel-cream);
   font-family: var(--font-pixel-body);
-  font-variation-settings: var(--pixel-variation-body);
   font-size: 16px;
   line-height: 1.6;
 }

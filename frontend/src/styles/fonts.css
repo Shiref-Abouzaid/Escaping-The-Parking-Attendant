@@ -1,43 +1,23 @@
-/* Handjet: variable pixel/segment-display font, Arabic + Latin, OFL-1.1. */
-@import '@fontsource-variable/handjet/full.css';
-
-/* Handjet's variable axes (src: node_modules/@fontsource-variable/handjet/metadata.json):
-     wght  100–900  weight
-     ELGR    1–2    "element grid" - how the glyph's pixel grid is built
-     ELSH    0–16   "element shape" - roundness of each pixel; low = square/sharp
-   Low ELSH (near its floor) + the font's own default ELGR gives the squarest,
-   most "pixel-art" look. Titles push ELSH lower (blockier, fine at large sizes);
-   body text backs off slightly so small Arabic glyphs stay legible. There's no
-   browser available in this environment to eyeball it — nudge both values in
-   devtools once you can see it rendered live. */
-:root {
-  --font-pixel-title: 'Handjet Variable', 'Courier New', ui-monospace, monospace;
-  --font-pixel-body: 'Handjet Variable', 'Courier New', ui-monospace, monospace;
-  --pixel-variation-title: 'ELGR' 1, 'ELSH' 1;
-  --pixel-variation-body: 'ELGR' 1, 'ELSH' 3;
-}
-
-/* Drop the real files here if/when they exist: public/fonts/PixelAE-Regular.woff2,
-   public/fonts/PixelAE-Bold.woff2 (CC0, Arabic + Latin, Western digits). Not used
-   by default — Handjet already covers every pixel-text requirement — but it's a
-   one-line swap: point --font-pixel-body (or --font-pixel-title) at 'Pixel AE'
-   below if it ends up reading better. */
+/* PixelAE: pixel-art font, Arabic + Latin + Western digits, CC0.
+   Self-hosted (public/fonts/) — only two real static weights, no variable axes,
+   so every font-weight used in the game must be exactly 400 or 700. */
 @font-face {
-  font-family: 'Pixel AE';
-  src:
-    url('/fonts/PixelAE-Regular.woff2') format('woff2'),
-    url('/fonts/PixelAE-Regular.ttf') format('truetype');
+  font-family: 'PixelAE';
+  src: url('/fonts/PixelAE-Regular.ttf') format('truetype');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: 'Pixel AE';
-  src:
-    url('/fonts/PixelAE-Bold.woff2') format('woff2'),
-    url('/fonts/PixelAE-Bold.ttf') format('truetype');
+  font-family: 'PixelAE';
+  src: url('/fonts/PixelAE-Bold.ttf') format('truetype');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
+}
+
+:root {
+  --font-pixel-title: 'PixelAE', 'Courier New', ui-monospace, monospace;
+  --font-pixel-body: 'PixelAE', 'Courier New', ui-monospace, monospace;
 }
