@@ -289,8 +289,49 @@ export function currentLofiLevel() {
   return active ? active.level : null
 }
 
+// Chrome on Android can't sustain the full desktop graph for a long play
+// session. Tone.Reverb's constructor (and its decay setter) always triggers
+// an async OfflineContext render to regenerate its convolution impulse
+// response — and the graph below rebuilds a fresh Tone.Reverb on every
+// single level start/retry/continue, which is very likely what eventually
+// starves the audio thread until sound drops out entirely. (Tone.Freeverb
+// looks like the obvious swap, but in this Tone.js version it's built from
+// 8 AudioWorkletNodes per instance — Tone's own docs warn it can be slower
+// than Reverb, not faster — so it's not used here.) On phones only: reuse
+// ONE Reverb per bus instead of rebuilding it every level (only its cheap
+// `wet` mix is retuned per level; `decay` never changes after creation, so
+// generate() only ever runs once per bus for the whole session), skip the
+// chorus, and cap the keys' polyphony. Desktop keeps the exact graph it was
+// approved with.
+function isMobileDevice() {
+  if (typeof navigator === 'undefined') return false
+  if (navigator.userAgentData) return Boolean(navigator.userAgentData.mobile)
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+}
+const LITE_AUDIO = isMobileDevice()
+
+// Fixed decay times for the two shared mobile reverbs: close to level 1/2's
+// own ~2.6-2.8s for the keys/melody bus (levels 1-3 all share this one), and
+// level 3's own 0.8s for the snare bus (only level 3 ever uses it, so no
+// compromise needed there at all).
+const SHARED_REVERB_DECAY = { keys: 3, snare: 0.8 }
+const sharedReverbs = {} // mobile-only: { keys: Tone.Reverb, snare: Tone.Reverb }
+
+function getSharedReverb(Tone, bus, wet) {
+  let reverb = sharedReverbs[bus]
+  if (!reverb) {
+    reverb = new Tone.Reverb({ decay: SHARED_REVERB_DECAY[bus], wet })
+    sharedReverbs[bus] = reverb
+  } else {
+    reverb.disconnect() // detach from whichever level's (now-disposed) masterGain it last fed
+    reverb.wet.value = wet
+  }
+  return reverb
+}
+
 function buildGraph(Tone, config, masterGain) {
   const nodes = []
+  const reverbs = [] // every Reverb instance in use this level — shared ones aren't in `nodes`
   const own = (node) => {
     nodes.push(node)
     return node
@@ -300,8 +341,11 @@ function buildGraph(Tone, config, masterGain) {
   const keysFilter = own(
     new Tone.Filter({ type: 'lowpass', frequency: config.keys.filterHz, Q: config.keys.filterQ }),
   )
-  const chorus = config.chorus ? own(new Tone.Chorus(config.chorus).start()) : null
-  const reverb = own(new Tone.Reverb({ decay: config.reverb.decay, wet: config.reverb.wet }))
+  const chorus = !LITE_AUDIO && config.chorus ? own(new Tone.Chorus(config.chorus).start()) : null
+  const reverb = LITE_AUDIO
+    ? getSharedReverb(Tone, 'keys', config.reverb.wet)
+    : own(new Tone.Reverb({ decay: config.reverb.decay, wet: config.reverb.wet }))
+  reverbs.push(reverb)
   if (chorus) {
     keysFilter.chain(chorus, reverb, masterGain)
   } else {
@@ -309,6 +353,7 @@ function buildGraph(Tone, config, masterGain) {
   }
   const keys = own(
     new Tone.PolySynth(Tone.Synth, {
+      ...(LITE_AUDIO ? { maxPolyphony: 4 } : {}),
       oscillator: config.keys.oscillator,
       envelope: config.keys.envelope,
     }).connect(keysFilter),
@@ -357,7 +402,10 @@ function buildGraph(Tone, config, masterGain) {
   )
   const snareLowpass = own(new Tone.Filter({ type: 'lowpass', frequency: config.drums.snareLowpassHz }))
   if (config.drums.snareReverb) {
-    const snareReverb = own(new Tone.Reverb(config.drums.snareReverb))
+    const snareReverb = LITE_AUDIO
+      ? getSharedReverb(Tone, 'snare', config.drums.snareReverb.wet)
+      : own(new Tone.Reverb(config.drums.snareReverb))
+    reverbs.push(snareReverb)
     snareFilter.chain(snareLowpass, snareReverb, masterGain)
   } else {
     snareFilter.chain(snareLowpass, masterGain)
@@ -387,7 +435,7 @@ function buildGraph(Tone, config, masterGain) {
   const hiss = own(new Tone.Noise('pink').connect(hissFilter))
   hiss.start()
 
-  return { nodes, keysFilter, keys, bass, melody, kick, snare, hat, hiss }
+  return { nodes, reverbs, keysFilter, keys, bass, melody, kick, snare, hat, hiss }
 }
 
 function createScheduler(Tone, config, graph, rnd) {
@@ -536,10 +584,11 @@ export async function startLofiMusic(levelNumber) {
   const masterGain = new Tone.Gain(0).connect(getSoundGain())
   const graph = buildGraph(Tone, config, masterGain)
   // Tone.Reverb generates its impulse response asynchronously; wait for every
-  // reverb in the graph (level 3 has a second, short one on the snare) so the
-  // first sounds aren't missing their reverb tail.
-  const reverbNodes = graph.nodes.filter((n) => n instanceof Tone.Reverb)
-  await Promise.all(reverbNodes.map((n) => n.ready))
+  // reverb in use this level (level 3 has a second, short one on the snare)
+  // so the first sounds aren't missing their reverb tail. On mobile these are
+  // the shared instances (see getSharedReverb) — already-ready after their
+  // first level, so this resolves immediately from then on.
+  await Promise.all(graph.reverbs.map((n) => n.ready))
   if (myGeneration !== generation) {
     masterGain.dispose()
     graph.nodes.forEach((n) => {

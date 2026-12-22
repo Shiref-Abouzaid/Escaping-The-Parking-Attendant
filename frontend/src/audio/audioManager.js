@@ -26,16 +26,33 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && ctx && ctx.state === 'suspended') ctx.resume()
 })
 
+let audioContextCreateCount = 0
+
 /**
  * Must be called from inside a real user gesture (e.g. the start button's
- * onClick) with nothing async ahead of it — Tone.start() has to run, as the
- * very first thing, synchronously within that same gesture, or Firefox
- * refuses to ever start the context.
+ * onClick) with nothing async ahead of it, so the AudioContext this creates
+ * starts running immediately instead of "suspended" — Firefox in particular
+ * refuses to ever start a context that wasn't created/resumed synchronously
+ * within the gesture.
  */
 export function unlockAudio() {
+  if (ctx) {
+    Tone.start()
+    return ctx
+  }
+
+  // The one and only AudioContext for the whole game, created explicitly
+  // (instead of letting Tone lazily create its own default-tuned one) so it
+  // can use latencyHint "playback" — a bigger internal buffer that trades a
+  // little latency for far fewer dropouts/glitches on phones.
+  const AudioContextCtor = window.AudioContext || window.webkitAudioContext
+  ctx = new AudioContextCtor({ latencyHint: 'playback' })
+  audioContextCreateCount += 1
+  // eslint-disable-next-line no-console
+  console.log(`[audio] AudioContext #${audioContextCreateCount} created (latencyHint: playback)`)
+  Tone.setContext(ctx)
   Tone.start()
-  if (ctx) return ctx
-  ctx = Tone.getContext().rawContext
+
   soundGain = ctx.createGain()
   soundGain.gain.value = soundMuted ? 0 : 1
   soundGain.connect(ctx.destination)

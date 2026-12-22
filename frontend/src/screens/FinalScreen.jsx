@@ -25,6 +25,12 @@ export function FinalScreen({ game }) {
     return () => clearTimeout(musicTimer)
   }, [])
 
+  useEffect(() => {
+    if (!copied) return undefined
+    const id = setTimeout(() => setCopied(false), 2000)
+    return () => clearTimeout(id)
+  }, [copied])
+
   function handlePlayAgain() {
     if (game.driveLevel !== null) return
     game.beginDrive(1)
@@ -45,7 +51,6 @@ export function FinalScreen({ game }) {
     try {
       await navigator.clipboard.writeText(shareText)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
     } catch {
       // clipboard blocked, nothing more we can do
     }
