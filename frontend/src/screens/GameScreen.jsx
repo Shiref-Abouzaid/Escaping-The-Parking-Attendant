@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './GameScreen.css'
 import { SceneImage } from '../components/SceneImage.jsx'
 import { DialogueBox } from '../components/DialogueBox.jsx'
@@ -20,11 +20,20 @@ function isDebugLayout() {
   return new URLSearchParams(window.location.search).get('layout') === 'debug'
 }
 
+// Same breakpoint App.css uses to tell the desktop (framed) layout apart from
+// the edge-to-edge phone one — refocusing the input only makes sense there,
+// since on a real phone it would pop the on-screen keyboard back up unasked.
+function isDesktopLayout() {
+  return window.matchMedia('(min-width: 480px)').matches
+}
+
 export function GameScreen({ game }) {
   const [draft, setDraft] = useState('')
   const [imageState, setImageState] = useState('idle') // 'idle' | 'talk', while status === 'playing'
   const debug = isDebugLayout()
   const inputLayout = getLayoutForLevel(game.level).inputRow
+  const inputRef = useRef(null)
+  const justSentRef = useRef(false)
 
   const showIntro = game.introLevel !== null
   const overlayActive = game.status !== 'playing'
@@ -52,6 +61,17 @@ export function GameScreen({ game }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.level, game.driveLevel])
 
+  // Every line the sayes says — including a level's very first line, delivered
+  // only once its scene is visible (see deliverOpeningLine/endDrive in useGame) —
+  // should show the talk pose while it types, not just replies sent via handleSend.
+  useEffect(() => {
+    const last = game.chatLog[game.chatLog.length - 1]
+    if (last && last.role === 'sayes' && !last.instant) {
+      setImageState('talk')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.chatLog])
+
   // Retrying a loss (or advancing) can re-enter the SAME level, so the level-keyed
   // effect above won't refire on its own — but that level's lofi track was faded
   // out and disposed (duckForResult, in ResultOverlay) when the result screen
@@ -68,8 +88,19 @@ export function GameScreen({ game }) {
     playMessageSent()
     setDraft('')
     setImageState('talk')
+    justSentRef.current = true
     game.sendMessage(text)
   }
+
+  // Sending disables the input until the reply comes back, which blurs it — on
+  // desktop, put the cursor right back once it re-enables so typing the next
+  // message never needs an extra click. Skipped on mobile/narrow layouts,
+  // where refocusing would pop the on-screen keyboard back up unasked.
+  useEffect(() => {
+    if (!justSentRef.current || game.loading) return
+    justSentRef.current = false
+    if (isDesktopLayout()) inputRef.current?.focus()
+  }, [game.loading])
 
   function handleKeyDown(event) {
     if (event.key === 'Enter') handleSend()
@@ -112,6 +143,7 @@ export function GameScreen({ game }) {
             }}
           >
             <PixelInput
+              ref={inputRef}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleKeyDown}
@@ -136,6 +168,12 @@ export function GameScreen({ game }) {
                 فاضل {game.messagesLeft} رسايل
               </PixelBadge>
             </div>
+          )}
+
+          {game.wakingUp && (
+            <PixelPanel className="game-screen__error">
+              <span>{game.wakeUpMessage}</span>
+            </PixelPanel>
           )}
 
           {game.errorKind === 'retryable' && (

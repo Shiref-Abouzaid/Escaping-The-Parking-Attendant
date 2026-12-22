@@ -8,7 +8,8 @@ from google import genai
 from google.genai import types
 import os
 from rules import LEVELS, BLOCK_WORDS
-
+import json
+from datetime import datetime
 
 from typing import Literal
 
@@ -18,7 +19,7 @@ app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", os.getenv("FRONTEND_URL", "")],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -153,6 +154,15 @@ def chat(body: ChatRequest):
 
     session["status"] = status
 
+    print(json.dumps({
+        "time": datetime.now().isoformat(timespec="seconds"),
+        "session": body.session_id[:8],
+        "level": level,
+        "player": body.message,
+        "sayes": reply,
+        "status": status,
+    }, ensure_ascii=False), flush=True)
+    
     return {
         "reply": reply,
         "level": session["level"],

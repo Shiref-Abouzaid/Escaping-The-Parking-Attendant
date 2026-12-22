@@ -7,6 +7,10 @@ const SESSION_KEY = 'sayes_session_id'
 
 const RETRYABLE_MESSAGE = 'السايس مشغول، جرّب تاني كمان شوية'
 const EXHAUSTED_MESSAGE = 'خلصت محاولاتك'
+const EXPIRED_MESSAGE = 'اللعبة اتعملها ريستارت'
+const WAKE_UP_MESSAGE = 'السايس صاحي من النوم... استنى ثواني'
+const WAKE_UP_DELAY_MS = 3000
+const START_RETRY_DELAY_MS = 2000
 
 let idCounter = 0
 const makeId = () => `m${++idCounter}`
@@ -21,8 +25,9 @@ export function useGame() {
   const [introLevel, setIntroLevel] = useState(null) // level number while its intro card shows
   const [messagesLeft, setMessagesLeft] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [errorKind, setErrorKind] = useState(null) // null | 'retryable' | 'exhausted'
+  const [errorKind, setErrorKind] = useState(null) // null | 'retryable' | 'exhausted' | 'expired'
   const [errorMessage, setErrorMessage] = useState('')
+  const [wakingUp, setWakingUp] = useState(false)
 
   // Client-only, not persisted: the ~2s drive-scene overlay, and the final
   // win screen's record. Never replayed/reset by continueSaved() (page reload).
@@ -51,8 +56,8 @@ export function useGame() {
     if (isExpiredSession(err)) {
       clearSession()
       setScreen('start')
-      setErrorKind(null)
-      setErrorMessage('')
+      setErrorKind('expired')
+      setErrorMessage(EXPIRED_MESSAGE)
       return
     }
     if (isEndpointMissing(err)) {
@@ -109,6 +114,7 @@ export function useGame() {
   async function startNew() {
     setLoading(true)
     setErrorKind(null)
+    setWakingUp(false)
     // Show the level-1 idle scene right away — behind the drive scene, whose
     // own fixed timing never waits on this API call — so a slow response only
     // delays the opening line itself, never the scene reveal.
@@ -118,17 +124,36 @@ export function useGame() {
     setMessagesSent(0)
     setStartedAt(Date.now())
     setFinishedAt(null)
-    try {
-      const data = await api.start()
-      localStorage.setItem(SESSION_KEY, data.session_id)
-      setSessionId(data.session_id)
-      setLoading(false)
-      setLevel(data.level)
-      deliverOpeningLine(data.reply || getCharacter(data.level).openingLine)
-    } catch (err) {
-      setScreen('start')
-      handleError(err)
+
+    // The backend may be asleep (free-tier cold start) and take well over 3s to
+    // answer /start. Tell the player it's just waking up, and keep retrying —
+    // rather than surfacing a dead end — until it actually responds.
+    const wakeTimer = setTimeout(() => setWakingUp(true), WAKE_UP_DELAY_MS)
+
+    let data
+    for (;;) {
+      try {
+        data = await api.start()
+        break
+      } catch (err) {
+        if (isEndpointMissing(err)) {
+          clearTimeout(wakeTimer)
+          setWakingUp(false)
+          setScreen('start')
+          handleError(err)
+          return
+        }
+        await new Promise((resolve) => setTimeout(resolve, START_RETRY_DELAY_MS))
+      }
     }
+
+    clearTimeout(wakeTimer)
+    setWakingUp(false)
+    localStorage.setItem(SESSION_KEY, data.session_id)
+    setSessionId(data.session_id)
+    setLoading(false)
+    setLevel(data.level)
+    deliverOpeningLine(data.reply || getCharacter(data.level).openingLine)
   }
 
   async function continueSaved() {
@@ -251,6 +276,8 @@ export function useGame() {
     loading,
     errorKind,
     errorMessage,
+    wakingUp,
+    wakeUpMessage: WAKE_UP_MESSAGE,
     driveLevel,
     showFinalScreen,
     messagesSent,

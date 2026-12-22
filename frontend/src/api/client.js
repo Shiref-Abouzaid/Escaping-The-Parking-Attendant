@@ -1,7 +1,7 @@
 import { ApiError, isEndpointMissing } from './types.js'
 import { reportMissingEndpoint } from './devBanner.js'
 
-const BASE_URL = import.meta.env.VITE_API_URL || ''
+const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 
 async function request(path, options) {
   const method = options?.body ? 'POST' : 'GET'

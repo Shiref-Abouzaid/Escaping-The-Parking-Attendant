@@ -10,6 +10,7 @@ export function StartScreen({ game }) {
   const [lastAction, setLastAction] = useState(null)
   const hasSaved = Boolean(game.sessionId)
   const showRetry = game.errorKind === 'retryable'
+  const showExpired = game.errorKind === 'expired'
 
   function unlock() {
     unlockAudio()
@@ -47,14 +48,18 @@ export function StartScreen({ game }) {
       <div className="start-screen__content">
         <p className="start-screen__subtitle">حاول تعدّي من غير ما تدفع الـ20 جنيه</p>
 
-        {showRetry && (
+        {(showRetry || showExpired) && (
           <PixelPanel className="start-screen__error" padded={false}>
             {game.errorMessage}
           </PixelPanel>
         )}
 
         <div className="start-screen__buttons">
-          {hasSaved ? (
+          {showExpired ? (
+            <PixelButton variant="pink" onClick={handleStartNew} disabled={game.loading}>
+              ابدأ لعبة جديدة
+            </PixelButton>
+          ) : hasSaved ? (
             <>
               <PixelButton
                 variant={showRetry ? 'pink' : 'sky'}
