@@ -12,7 +12,6 @@ import { ResultOverlay } from './ResultOverlay.jsx'
 import { LevelIntroCard } from './LevelIntroCard.jsx'
 import { getLayoutForLevel } from '../game/layout.js'
 import { playTrack } from '../audio/music.js'
-import { playMessageSent, playWhistle } from '../audio/sfx.js'
 
 const INTRO_MS = 1500
 
@@ -57,7 +56,6 @@ export function GameScreen({ game }) {
   useEffect(() => {
     if (game.driveLevel !== null) return
     playTrack(`level${game.level}`)
-    if (game.level === 2) playWhistle()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.level, game.driveLevel])
 
@@ -85,7 +83,6 @@ export function GameScreen({ game }) {
   function handleSend() {
     const text = draft.trim()
     if (!text || game.loading || game.status !== 'playing' || game.driveLevel !== null) return
-    playMessageSent()
     setDraft('')
     setImageState('talk')
     justSentRef.current = true

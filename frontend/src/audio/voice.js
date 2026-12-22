@@ -1,5 +1,5 @@
 import { zzfx } from './zzfxCore.js'
-import { routeToVoice, isAudioUnlocked } from './audioManager.js'
+import { routeToVoice, isAudioUnlocked, getAudioContext } from './audioManager.js'
 import { getCharacter } from '../game/characters.js'
 
 const SKIP_CHARS = /[\s.,!?؟،؛:؛"'()\-–—]/
@@ -14,6 +14,7 @@ export function playVoiceBlip(level) {
   const { voice } = getCharacter(level)
   routeToVoice(
     zzfx(
+      getAudioContext(),
       0.22, // volume
       voice.randomness,
       voice.basePitch,

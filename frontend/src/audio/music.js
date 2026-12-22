@@ -1,12 +1,11 @@
 import { isAudioUnlocked } from './audioManager.js'
 import { startLofiMusic, stopLofiMusic } from './lofiMusic.js'
 
-// All background music (levels 1/2/3) now runs on the generative Tone.js
-// engine in lofiMusic.js. There is no music on the start screen anymore —
-// the old ZzFXM-based menu track, and the ZzFXM song engine itself, have
-// been removed entirely (see zzfxCore.js's header comment: zzfx/zzfxP there
-// still power the untouched sound effects in sfx.js/voice.js, but zzfxm.js —
-// the pattern/song player — no longer exists anywhere in this codebase).
+// All background music (levels 1/2/3) runs on the generative Tone.js engine
+// in lofiMusic.js — the only music in the game. There is no music on the
+// start screen, and no separate jingle anywhere (the final screen plays
+// level 1's track). zzfx/zzfxG/zzfxP (zzfxCore.js) still power the sayes's
+// talking blips (voice.js) and nothing else.
 const LOFI_KEYS = new Set(['level1', 'level2', 'level3'])
 
 // `current` is `{ key, lofi: true }` while a level's lofi track is playing, else null.

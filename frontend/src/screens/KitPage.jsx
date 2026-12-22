@@ -9,7 +9,7 @@ import { ChatBubble } from '../components/ChatBubble.jsx'
 import { LEVELS, DRIVE_SCENES, WIN_FINAL_BG } from '../game/characters.js'
 import { unlockAudio } from '../audio/audioManager.js'
 import { playEngineSound, playDriveWhistle } from '../audio/driveSounds.js'
-import { playWinJingle } from '../audio/lofiMusic.js'
+import { playTrack } from '../audio/music.js'
 
 function Row({ title, children }) {
   return (
@@ -53,7 +53,7 @@ export function KitPage() {
   function previewFinal() {
     ensureUnlocked()
     playEngineSound()
-    setTimeout(playWinJingle, 1500)
+    setTimeout(() => playTrack('level1'), 1500)
   }
 
   return (
@@ -75,7 +75,7 @@ export function KitPage() {
                 alt={`drive-${n}`}
                 style={{ width: 90, height: 160, objectFit: 'cover', imageRendering: 'pixelated' }}
               />
-              <PixelButton variant="sky" onClick={previewDrive} playSound={false}>
+              <PixelButton variant="sky" onClick={previewDrive}>
                 اسمع الصوت
               </PixelButton>
             </Swatch>
@@ -86,7 +86,7 @@ export function KitPage() {
               alt="win-final"
               style={{ width: 90, height: 160, objectFit: 'cover', imageRendering: 'pixelated' }}
             />
-            <PixelButton variant="peach" onClick={previewFinal} playSound={false}>
+            <PixelButton variant="peach" onClick={previewFinal}>
               اسمع الصوت
             </PixelButton>
           </Swatch>
@@ -94,22 +94,22 @@ export function KitPage() {
 
         <Row title="PixelButton — variants, normal">
           <Swatch label="peach">
-            <PixelButton variant="peach" playSound={false}>
+            <PixelButton variant="peach">
               ابدأ اللعبة
             </PixelButton>
           </Swatch>
           <Swatch label="sky">
-            <PixelButton variant="sky" playSound={false}>
+            <PixelButton variant="sky">
               كمّل
             </PixelButton>
           </Swatch>
           <Swatch label="pink">
-            <PixelButton variant="pink" playSound={false}>
+            <PixelButton variant="pink">
               جرّب تاني
             </PixelButton>
           </Swatch>
           <Swatch label="purple">
-            <PixelButton variant="purple" playSound={false}>
+            <PixelButton variant="purple">
               ابعت
             </PixelButton>
           </Swatch>
@@ -117,7 +117,7 @@ export function KitPage() {
 
         <Row title="PixelButton — disabled (gray sprite, no opacity)">
           <Swatch label="peach disabled">
-            <PixelButton variant="peach" disabled playSound={false}>
+            <PixelButton variant="peach" disabled>
               ابدأ اللعبة
             </PixelButton>
           </Swatch>
@@ -127,7 +127,6 @@ export function KitPage() {
           <Swatch label="peach :active (hold down to see live)">
             <PixelButton
               variant="peach"
-              playSound={false}
               style={{ transform: 'translateY(var(--pk-shadow-offset))' }}
             >
               ابعت

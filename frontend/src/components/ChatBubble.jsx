@@ -31,7 +31,7 @@ export function ChatBubble({ role, text, level, instant, isLast, onTypingDone })
   return (
     <div className={`chat-bubble chat-bubble--${role}`}>
       <span className="chat-bubble__tail" aria-hidden="true" />
-      <div className="chat-bubble__label">{role === 'player' ? 'إنت' : character.name}</div>
+      {role === 'player' && <div className="chat-bubble__label">إنت</div>}
       <div className="chat-bubble__text">{shown}</div>
     </div>
   )

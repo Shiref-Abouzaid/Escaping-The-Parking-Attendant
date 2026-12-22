@@ -1,4 +1,8 @@
-import { initZzfxAudio } from './zzfxCore.js'
+// Tone is imported eagerly (not lazily) so it — and the single AudioContext
+// it owns — is already loaded before the player's first click. Everything in
+// the game (lofi music, voice blips, drive-scene sounds) shares that one
+// context; nothing here ever creates or closes an AudioContext of its own.
+import * as Tone from 'tone'
 
 const SOUND_MUTE_KEY = 'sayes_muted_sound'
 const VOICE_MUTE_KEY = 'sayes_muted_voice'
@@ -11,10 +15,27 @@ let voiceMuted = localStorage.getItem(VOICE_MUTE_KEY) === 'true'
 const soundListeners = new Set()
 const voiceListeners = new Set()
 
-/** Must be called from inside a real user gesture (e.g. the start button's onClick). */
+// Browsers (and OSes) can suspend the context again later — on a long idle,
+// or when the tab is backgrounded — so resume it on the next real interaction
+// instead of leaving the game silent. Safe before unlockAudio() too: ctx is
+// still null then, so these just no-op.
+window.addEventListener('pointerdown', () => {
+  if (ctx && ctx.state === 'suspended') ctx.resume()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && ctx && ctx.state === 'suspended') ctx.resume()
+})
+
+/**
+ * Must be called from inside a real user gesture (e.g. the start button's
+ * onClick) with nothing async ahead of it — Tone.start() has to run, as the
+ * very first thing, synchronously within that same gesture, or Firefox
+ * refuses to ever start the context.
+ */
 export function unlockAudio() {
+  Tone.start()
   if (ctx) return ctx
-  ctx = initZzfxAudio()
+  ctx = Tone.getContext().rawContext
   soundGain = ctx.createGain()
   soundGain.gain.value = soundMuted ? 0 : 1
   soundGain.connect(ctx.destination)

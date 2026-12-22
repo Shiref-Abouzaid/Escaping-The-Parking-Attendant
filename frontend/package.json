@@ -13,8 +13,7 @@
     "@fontsource-variable/handjet": "^5.3.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tone": "^15.1.22",
-    "zzfx": "^1.4.0"
+    "tone": "^15.1.22"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",

@@ -1,14 +1,16 @@
-// Generative Tone.js music engine, shared by all 3 levels. Levels 2/3 reuse the
-// exact same lifecycle/scheduling machinery that level 1 was built and approved
-// with; only MUSIC_LEVELS' per-level data (and, for level 3, a few genuinely
-// different instruments: a sustained pad instead of chord stabs, sub bass that
-// follows the kick, vibrato+delay on the melody) differs. The menu track and
-// every sound effect still use the separate, untouched ZzFX system (see
-// music.js / sfx.js) — this module only ever drives levels 1/2/3.
+// Generative Tone.js music engine, shared by all 3 levels — the only music in
+// the game (the final screen plays level 1's track, not a separate jingle).
+// Levels 2/3 reuse the exact same lifecycle/scheduling machinery that level 1
+// was built and approved with; only MUSIC_LEVELS' per-level data (and, for
+// level 3, a few genuinely different instruments: a sustained pad instead of
+// chord stabs, sub bass that follows the kick, vibrato+delay on the melody)
+// differs. Runs on the single shared AudioContext that Tone.js owns (see
+// audioManager.js) — this module never creates or swaps a context of its own.
 //
 // Every tunable number lives in GLOBAL_VOLUME_SCALE / MUSIC_LEVELS below.
 
-import { getAudioContext, getSoundGain } from './audioManager.js'
+import * as Tone from 'tone'
+import { getSoundGain } from './audioManager.js'
 
 // "Lower ALL music by 25% from the current level": level 1's prior master
 // gain (0.15) times 0.75. Levels 2/3 target the same linear master-bus gain
@@ -276,7 +278,6 @@ function makePrng(seed) {
   }
 }
 
-let ToneRef = null // cached dynamic-import of 'tone', once loaded
 let generation = 0 // bumped on every start/stop so a stale async start aborts itself
 let active = null // everything belonging to the currently-playing instance
 
@@ -520,16 +521,6 @@ export async function startLofiMusic(levelNumber) {
   const config = MUSIC_LEVELS[levelNumber]
   if (!config) return
 
-  if (!ToneRef) {
-    ToneRef = await import('tone')
-  }
-  const Tone = ToneRef
-  if (myGeneration !== generation) return // superseded while importing
-
-  const ctx = getAudioContext()
-  if (Tone.getContext().rawContext !== ctx) {
-    Tone.setContext(ctx)
-  }
   await Tone.start()
   if (myGeneration !== generation) return // superseded while starting
 
@@ -580,10 +571,7 @@ export async function startLofiMusic(levelNumber) {
 }
 
 function disposeInstance(instance) {
-  const Tone = ToneRef
-  if (Tone) {
-    Tone.getTransport().clear(instance.scheduleId)
-  }
+  Tone.getTransport().clear(instance.scheduleId)
   try {
     instance.hiss.stop()
   } catch {
@@ -609,8 +597,7 @@ export function stopLofiMusic() {
   const instance = active
   active = null
 
-  const ctx = getAudioContext()
-  const now = ctx ? ctx.currentTime : (ToneRef?.now() ?? 0)
+  const now = Tone.now()
   instance.masterGain.gain.cancelScheduledValues(now)
   instance.masterGain.gain.setValueAtTime(instance.masterGain.gain.value, now)
   instance.masterGain.gain.rampTo(0, SHARED.fadeOutSeconds)
@@ -632,56 +619,4 @@ export function setLofiFilterCutoff(hz) {
     MUSIC_LEVELS[active.level].keys.filterHz = hz
     active.keysFilter.frequency.rampTo(hz, 0.05)
   }
-}
-
-/**
- * Short one-shot win jingle for the final screen (~2.4s): the same soft sine
- * keys/chorus/reverb family as level 1's music, resolving from its first
- * chord to its last (Fmaj9 -> Cmaj9). Independent of startLofiMusic/active —
- * its own small graph, disposed after it finishes.
- */
-export async function playWinJingle() {
-  if (!ToneRef) {
-    ToneRef = await import('tone')
-  }
-  const Tone = ToneRef
-  const ctx = getAudioContext()
-  if (!ctx) return
-  if (Tone.getContext().rawContext !== ctx) {
-    Tone.setContext(ctx)
-  }
-  await Tone.start()
-
-  const config = MUSIC_LEVELS[1]
-  const masterGain = new Tone.Gain(0).connect(getSoundGain())
-  const filter = new Tone.Filter({ type: 'lowpass', frequency: config.keys.filterHz, Q: config.keys.filterQ })
-  const chorus = new Tone.Chorus(config.chorus).start()
-  const reverb = new Tone.Reverb({ decay: config.reverb.decay, wet: config.reverb.wet })
-  filter.chain(chorus, reverb, masterGain)
-  const synth = new Tone.PolySynth(Tone.Synth, {
-    oscillator: config.keys.oscillator,
-    envelope: config.keys.envelope,
-  }).connect(filter)
-
-  await reverb.ready
-
-  const now = Tone.now()
-  const JINGLE_VOLUME = 0.18
-  masterGain.gain.setValueAtTime(0, now)
-  masterGain.gain.linearRampToValueAtTime(JINGLE_VOLUME, now + 0.05)
-  masterGain.gain.setValueAtTime(JINGLE_VOLUME, now + 2.0)
-  masterGain.gain.linearRampToValueAtTime(0, now + 2.4)
-
-  synth.triggerAttackRelease(config.chords[0], 1.1, now, 0.6)
-  synth.triggerAttackRelease(config.chords[3], 1.3, now + 1.1, 0.65)
-
-  setTimeout(() => {
-    for (const node of [synth, filter, chorus, reverb, masterGain]) {
-      try {
-        node.dispose()
-      } catch {
-        // already disposed
-      }
-    }
-  }, 2600)
 }

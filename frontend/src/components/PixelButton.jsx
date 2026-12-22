@@ -1,5 +1,4 @@
 import './PixelButton.css'
-import { playClick } from '../audio/sfx.js'
 
 export function PixelButton({
   children,
@@ -8,12 +7,10 @@ export function PixelButton({
   variant = 'peach',
   className = '',
   type = 'button',
-  playSound = true,
   ...rest
 }) {
   function handleClick(event) {
     if (disabled) return
-    if (playSound) playClick()
     onClick?.(event)
   }
 

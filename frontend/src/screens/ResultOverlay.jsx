@@ -2,16 +2,11 @@ import { useEffect } from 'react'
 import './ResultOverlay.css'
 import { PixelPanel } from '../components/PixelPanel.jsx'
 import { PixelButton } from '../components/PixelButton.jsx'
-import { playLevelWon, playLost, playGameWon } from '../audio/sfx.js'
 import { duckForResult } from '../audio/music.js'
 
 export function ResultOverlay({ game }) {
   useEffect(() => {
-    if (game.status === 'won_level') playLevelWon()
-    else if (game.status === 'lost') playLost()
-    else if (game.status === 'won_game') playGameWon()
     duckForResult()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   function handleNextLevel() {

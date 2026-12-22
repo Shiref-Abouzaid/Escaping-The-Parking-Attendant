@@ -55,7 +55,6 @@ export function DialogueBox({ level, messages, loading, onTypingDone }) {
           {loading && (
             <div className="chat-bubble chat-bubble--sayes chat-bubble--loading">
               <span className="chat-bubble__tail" aria-hidden="true" />
-              <div className="chat-bubble__label">{character.name}</div>
               <div className="chat-bubble__text">
                 <span className="dialogue-box__dots">
                   <span>.</span>

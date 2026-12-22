@@ -3,11 +3,9 @@ import './FinalScreen.css'
 import { WIN_FINAL_BG } from '../game/characters.js'
 import { PixelButton } from '../components/PixelButton.jsx'
 import { playEngineSound } from '../audio/driveSounds.js'
-import { playWinJingle } from '../audio/lofiMusic.js'
 import { playTrack } from '../audio/music.js'
 
-const JINGLE_DELAY_MS = 1500 // roughly when the engine sound has faded out
-const MUSIC_DELAY_MS = JINGLE_DELAY_MS + 2500 // roughly when the jingle has finished
+const MUSIC_DELAY_MS = 1500 // roughly when the engine sound has faded out
 
 function formatRecord(messagesSent, startedAt, finishedAt) {
   const elapsedMs = startedAt && finishedAt ? Math.max(0, finishedAt - startedAt) : 0
@@ -23,12 +21,8 @@ export function FinalScreen({ game }) {
 
   useEffect(() => {
     playEngineSound()
-    const jingleTimer = setTimeout(playWinJingle, JINGLE_DELAY_MS)
     const musicTimer = setTimeout(() => playTrack('level1'), MUSIC_DELAY_MS)
-    return () => {
-      clearTimeout(jingleTimer)
-      clearTimeout(musicTimer)
-    }
+    return () => clearTimeout(musicTimer)
   }, [])
 
   function handlePlayAgain() {
