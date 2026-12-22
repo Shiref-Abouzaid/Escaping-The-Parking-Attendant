@@ -66,9 +66,13 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Arabic text must never get letter-spacing: it breaks the joined letters. */
+/* Arabic text must never get letter-spacing (breaks the joined letters) or a
+   synthesized/faux bold (WebKit fakes it by distorting glyph outlines, which
+   also breaks the cursive joins) — only a font-weight the font file actually
+   has is ever used here, so nothing needs to be synthesized in the first place. */
 * {
   letter-spacing: 0;
+  font-synthesis: none;
 }
 
 .pixel-text-title {
