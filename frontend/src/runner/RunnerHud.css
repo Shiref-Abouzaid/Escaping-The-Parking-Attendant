@@ -1,0 +1,90 @@
+.runner-hud__top {
+  position: absolute;
+  top: calc(3% + env(safe-area-inset-top));
+  left: 4%;
+  right: 4%;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.runner-hud__home.pk-icon-button {
+  width: 42px;
+  height: 42px;
+}
+
+.runner-hud__badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.runner-hud__badges .pk-badge {
+  font-size: 13px;
+}
+
+.runner-hud__progress-wrap {
+  position: absolute;
+  top: calc(14% + env(safe-area-inset-top));
+  left: 8%;
+  right: 8%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.runner-hud__progress-track {
+  flex: 1;
+  height: 12px;
+  background: var(--pk-outline);
+  border: 2px solid var(--pk-outline);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+  /* dir="rtl" on <html> would otherwise anchor the fill's explicit width to
+     the right edge and grow it leftward as progress increases. */
+  direction: ltr;
+}
+
+.runner-hud__progress-fill {
+  height: 100%;
+  background: var(--pk-sky);
+  transition: width 0.2s linear;
+}
+
+.runner-hud__progress-label {
+  font-size: 11px;
+  color: var(--pixel-cream-dim);
+  white-space: nowrap;
+}
+
+.runner-hud__center {
+  position: absolute;
+  top: 28%;
+  left: 0;
+  right: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.runner-hud__banner,
+.runner-hud__popup {
+  background: var(--pk-outline);
+  color: var(--pixel-cream);
+  padding: 10px 22px;
+  font-size: 18px;
+  text-align: center;
+  border: 3px solid var(--pixel-cream);
+  box-shadow: var(--pk-shadow-offset) var(--pk-shadow-offset) 0 rgba(0, 0, 0, 0.4);
+}
+
+.runner-hud__popup {
+  border-color: var(--pixel-red);
+  color: var(--pixel-red);
+}

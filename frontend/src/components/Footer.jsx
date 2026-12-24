@@ -9,9 +9,6 @@ export function Footer() {
         <GitHubIcon />
         <span>By Sherif AbouZaid</span>
       </a>
-      <span className="app-footer__note">
-        · اللعبه بيتا عايز تعدي من غير لعب؟ اكتب zebra · كل المحادثات بتتسجل
-      </span>
     </div>
   )
 }

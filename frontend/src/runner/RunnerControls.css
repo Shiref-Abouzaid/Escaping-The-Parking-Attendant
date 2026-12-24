@@ -1,0 +1,37 @@
+.runner-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(6% + env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  padding: 0 6%;
+  pointer-events: none;
+  z-index: 5;
+  /* The whole app is dir="rtl" (Arabic), which would otherwise flip this row
+     and put the LEFT button on the physical right — steering is an absolute
+     screen direction, not a reading direction, so this must stay ltr. */
+  direction: ltr;
+}
+
+.runner-controls__btn {
+  pointer-events: auto;
+  width: 78px;
+  height: 78px;
+  border: var(--step) solid var(--pk-outline);
+  background-color: var(--pk-purple);
+  color: var(--pk-outline);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--pk-shadow-offset) var(--pk-shadow-offset) 0 var(--pk-outline);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.runner-controls__btn:active {
+  transform: translate(var(--pk-shadow-offset), var(--pk-shadow-offset));
+  box-shadow: none;
+}

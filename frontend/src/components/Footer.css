@@ -35,8 +35,3 @@
 .app-footer__icon {
   flex-shrink: 0;
 }
-
-.app-footer__note {
-  opacity: 0.85;
-  text-align: center;
-}

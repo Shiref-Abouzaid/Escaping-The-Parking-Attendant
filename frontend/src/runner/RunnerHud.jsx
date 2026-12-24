@@ -1,0 +1,29 @@
+import './RunnerHud.css'
+import { PixelBadge } from '../components/PixelBadge.jsx'
+import { PixelIconButton } from '../components/PixelIconButton.jsx'
+
+export function RunnerHud({ wallet, knocked, progress, banner, popup, onHome }) {
+  return (
+    <>
+      <div className="runner-hud__top">
+        <PixelIconButton label="الرئيسية" icon="🏠" variant="peach" onClick={onHome} className="runner-hud__home" />
+        <div className="runner-hud__badges">
+          <PixelBadge variant="pink">💰 {wallet} جنيه</PixelBadge>
+          <PixelBadge variant="purple">ضرب {knocked}</PixelBadge>
+        </div>
+      </div>
+
+      <div className="runner-hud__progress-wrap">
+        <div className="runner-hud__progress-track">
+          <div className="runner-hud__progress-fill" style={{ width: `${Math.round(progress * 100)}%` }} />
+        </div>
+        <span className="runner-hud__progress-label">الكورنيش</span>
+      </div>
+
+      <div className="runner-hud__center">
+        {banner && <div className="runner-hud__banner pixel-text-title">{banner}</div>}
+        {popup && <div className="runner-hud__popup pixel-text-title">هات العشرين جنيه!</div>}
+      </div>
+    </>
+  )
+}
