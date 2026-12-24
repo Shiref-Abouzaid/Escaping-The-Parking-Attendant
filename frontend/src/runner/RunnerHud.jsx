@@ -2,7 +2,7 @@ import './RunnerHud.css'
 import { PixelBadge } from '../components/PixelBadge.jsx'
 import { PixelIconButton } from '../components/PixelIconButton.jsx'
 
-export function RunnerHud({ wallet, knocked, progress, banner, popup, onHome }) {
+export function RunnerHud({ wallet, knocked, progress, banner, popupText, floatingPopups, onHome }) {
   return (
     <>
       <div className="runner-hud__top">
@@ -22,8 +22,18 @@ export function RunnerHud({ wallet, knocked, progress, banner, popup, onHome }) 
 
       <div className="runner-hud__center">
         {banner && <div className="runner-hud__banner pixel-text-title">{banner}</div>}
-        {popup && <div className="runner-hud__popup pixel-text-title">هات العشرين جنيه!</div>}
+        {popupText && <div className="runner-hud__popup pixel-text-title">{popupText}</div>}
       </div>
+
+      {floatingPopups?.map((p) => (
+        <div
+          key={p.id}
+          className={`runner-hud__floating-popup pixel-text-title${p.variant ? ` runner-hud__floating-popup--${p.variant === 'nearMiss' ? 'near-miss' : p.variant}` : ''}`}
+          style={{ left: `${p.xPct * 100}%`, top: `${p.yPct * 100}%` }}
+        >
+          {p.text}
+        </div>
+      ))}
     </>
   )
 }

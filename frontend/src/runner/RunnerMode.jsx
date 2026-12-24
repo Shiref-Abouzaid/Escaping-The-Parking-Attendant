@@ -6,7 +6,7 @@ import { EventBus } from './EventBus.js'
 import { RUNNER_CONFIG, CANVAS_WIDTH, CANVAS_HEIGHT } from './runnerConfig.js'
 import { getBestScore, saveBestScore } from './bestScore.js'
 import { RunnerHud } from './RunnerHud.jsx'
-import { RunnerControls } from './RunnerControls.jsx'
+import { RunnerDragLayer } from './RunnerDragLayer.jsx'
 import { RunnerLoseScreen, RunnerWinScreen } from './RunnerEndScreens.jsx'
 
 const INITIAL_HUD = { wallet: RUNNER_CONFIG.wallet.start, knocked: 0, progress: 0 }
@@ -20,16 +20,19 @@ export default function RunnerMode({ onExit }) {
   const [runId, setRunId] = useState(0)
   const [hud, setHud] = useState(INITIAL_HUD)
   const [banner, setBanner] = useState(null)
-  const [popup, setPopup] = useState(false)
+  const [popupText, setPopupText] = useState(null)
+  const [floatingPopups, setFloatingPopups] = useState([])
   const [status, setStatus] = useState('playing') // 'playing' | 'lost' | 'won'
   const [winStats, setWinStats] = useState(null)
   const [best, setBest] = useState(() => getBestScore())
+  const floatingIdRef = useRef(0)
 
   useEffect(() => {
     setStatus('playing')
     setHud(INITIAL_HUD)
     setBanner(null)
-    setPopup(false)
+    setPopupText(null)
+    setFloatingPopups([])
     setWinStats(null)
 
     const game = new Phaser.Game({
@@ -55,10 +58,17 @@ export default function RunnerMode({ onExit }) {
       setBanner(text)
       bannerTimerRef.current = setTimeout(() => setBanner(null), RUNNER_CONFIG.stageBannerMs)
     }
-    function handlePopup() {
+    function handlePopup(text) {
       clearTimeout(popupTimerRef.current)
-      setPopup(true)
-      popupTimerRef.current = setTimeout(() => setPopup(false), RUNNER_CONFIG.catchPopupMs)
+      setPopupText(text)
+      popupTimerRef.current = setTimeout(() => setPopupText(null), RUNNER_CONFIG.catchPopupMs)
+    }
+    function handleKnockPopup({ text, xPct, yPct, variant }) {
+      const id = floatingIdRef.current++
+      setFloatingPopups((list) => [...list, { id, text, xPct, yPct, variant }])
+      setTimeout(() => {
+        setFloatingPopups((list) => list.filter((p) => p.id !== id))
+      }, RUNNER_CONFIG.knockEffect.popupMs)
     }
     function handleLose() {
       setStatus('lost')
@@ -77,6 +87,7 @@ export default function RunnerMode({ onExit }) {
     EventBus.on('hud', handleHud)
     EventBus.on('stage-banner', handleBanner)
     EventBus.on('catch-popup', handlePopup)
+    EventBus.on('knock-popup', handleKnockPopup)
     EventBus.on('lose', handleLose)
     EventBus.on('win', handleWin)
     document.addEventListener('visibilitychange', handleVisibility)
@@ -86,6 +97,7 @@ export default function RunnerMode({ onExit }) {
       EventBus.off('hud', handleHud)
       EventBus.off('stage-banner', handleBanner)
       EventBus.off('catch-popup', handlePopup)
+      EventBus.off('knock-popup', handleKnockPopup)
       EventBus.off('lose', handleLose)
       EventBus.off('win', handleWin)
       clearTimeout(bannerTimerRef.current)
@@ -107,10 +119,11 @@ export default function RunnerMode({ onExit }) {
         knocked={hud.knocked}
         progress={hud.progress}
         banner={banner}
-        popup={popup}
+        popupText={popupText}
+        floatingPopups={floatingPopups}
         onHome={onExit}
       />
-      {status === 'playing' && <RunnerControls />}
+      {status === 'playing' && <RunnerDragLayer />}
       {status === 'lost' && <RunnerLoseScreen onRetry={handleRetry} onHome={onExit} />}
       {status === 'won' && winStats && (
         <RunnerWinScreen

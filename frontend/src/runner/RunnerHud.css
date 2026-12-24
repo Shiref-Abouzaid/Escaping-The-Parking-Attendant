@@ -55,9 +55,55 @@
 }
 
 .runner-hud__progress-label {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--pixel-cream-dim);
   white-space: nowrap;
+  /* Without this the label shrinks below its own text width whenever the
+     flex row runs tight, clipping/garbling the Arabic glyphs mid-ligature. */
+  flex-shrink: 0;
+  /* Every other Arabic label in this mode (banner, popups) uses the bold
+     weight via pixel-text-title; this one didn't, and was still reported
+     as clipped/garbled on a real phone even after the flex-shrink fix — the
+     regular weight's joining forms appear to be the real culprit at this
+     small a size, not the layout. */
+  font-family: var(--font-pixel-title);
+  font-weight: 700;
+}
+
+.runner-hud__floating-popup {
+  position: absolute;
+  z-index: 8;
+  transform: translate(-50%, -50%);
+  color: var(--pk-peach);
+  font-size: 15px;
+  text-shadow:
+    1px 1px 0 var(--pk-outline),
+    -1px -1px 0 var(--pk-outline),
+    1px -1px 0 var(--pk-outline),
+    -1px 1px 0 var(--pk-outline);
+  pointer-events: none;
+  animation: runner-float-up 0.7s ease-out forwards;
+}
+
+.runner-hud__floating-popup--near-miss {
+  color: var(--pixel-cream-dim);
+  font-size: 13px;
+}
+
+.runner-hud__floating-popup--honk {
+  color: var(--pk-peach);
+  font-size: 17px;
+}
+
+@keyframes runner-float-up {
+  0% {
+    transform: translate(-50%, -50%);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -150%);
+    opacity: 0;
+  }
 }
 
 .runner-hud__center {
