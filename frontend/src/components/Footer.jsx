@@ -4,10 +4,15 @@ const REPO_URL = 'https://github.com/Shiref-Abouzaid/Escaping-The-Parking-Attend
 
 export function Footer() {
   return (
-    <a className="app-footer" href={REPO_URL} target="_blank" rel="noopener noreferrer">
-      <GitHubIcon />
-      <span>By Sherif AbouZaid</span>
-    </a>
+    <div className="app-footer">
+      <a className="app-footer__link" href={REPO_URL} target="_blank" rel="noopener noreferrer">
+        <GitHubIcon />
+        <span>By Sherif AbouZaid</span>
+      </a>
+      <span className="app-footer__note">
+        · اللعبه بيتا عايز تعدي من غير لعب؟ اكتب zebra · كل المحادثات بتتسجل
+      </span>
+    </div>
   )
 }
 
