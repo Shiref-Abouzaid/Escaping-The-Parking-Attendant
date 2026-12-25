@@ -44,15 +44,34 @@ export const RUNNER_CONFIG = {
     coinDurationMs: 480,
   },
 
-  /** Absolute steering: the finger's x position maps directly onto the
-   * drivable road width, and the car glides to that target at followSpeed
-   * (no velocity/momentum, no overshoot). It simply stays put on release. */
+  /** Two-axis floating joystick: horizontal = lateral speed (steering),
+   * vertical = throttle/brake (speed). Keyboard drives the same two axes. */
+  joystick: {
+    deadZoneX: 0.1, // fraction of maxRadiusPx before horizontal input registers at all
+    deadZoneY: 0.15, // fraction of maxRadiusPx before vertical input registers at all
+    maxRadiusPx: 42, // how far (CSS px) the knob can stray from the base before clamping
+    baseRadiusPx: 56,
+    knobRadiusPx: 24,
+    visualOffsetPx: 56, // drawn this many px above the raw touch point, clear of the car
+  },
+
+  /** Horizontal axis: knob x sets the car's LATERAL SPEED directly
+   * (maxSteerSpeed * stickX), ramped to that target within lateralResponseTime
+   * seconds — no momentum, no drift: center the stick and it stops just as fast. */
   steering: {
-    // Finger x from edgeMargin to (1 - edgeMargin) of the screen width maps
-    // onto the full drivable road, so the thumb reaches both edges easily.
-    edgeMargin: 0.12,
-    followSpeed: 3.2, // road units/sec the car glides toward the finger's target
-    keyboardSteerSpeed: 1.4, // road units/sec while an arrow/A-D key is held, stops instantly on release
+    maxSteerSpeed: 1.4, // road units/sec of lateral speed at full stick deflection
+    lateralResponseTime: 0.1, // seconds to reach the target lateral speed (both ways)
+  },
+
+  /** Vertical axis: push = accelerate, pull = brake, center = hold speed.
+   * Stage roadSpeedMult still defines each stage's CRUISE reference speed,
+   * used only to derive that stage's min/max speed band. */
+  speed: {
+    accelRate: 1800, // world-z units/sec^2 at full stick push
+    brakeRate: 2600, // world-z units/sec^2 at full stick pull
+    minSpeedFrac: 0.4, // of the stage's cruise speed — you can never fully stop
+    maxSpeedMult: 1.6, // of the stage's cruise speed
+    kmhScale: 0.027, // converts world-z units/sec into a displayed كم/س number
   },
 
   /**
@@ -115,15 +134,34 @@ export const RUNNER_CONFIG = {
     // trunk — so a sayes just clipping the front counts as a knock attempt,
     // not a grab, and one who's already past counts as a clean miss.
     windowZoneLength: 0.5,
+    // Real car art (public/assets/*.png), drawn in place of the plain
+    // rectangle; the rectangle remains as a fallback if a load fails.
+    sprite: {
+      straightKey: 'car-straight',
+      leftKey: 'car-left',
+      rightKey: 'car-right',
+      straightUrl: '/assets/car-straight.png',
+      leftUrl: '/assets/car-left.png',
+      rightUrl: '/assets/car-right.png',
+      frameThreshold: 0.2, // |stickX| to leave the straight frame
+      frameHysteresis: 0.1, // extra margin required before switching back to straight (no flicker)
+      shadow: {
+        color: 0x000000,
+        widthFrac: 0.78, // of the car's on-screen (hitbox) width
+        heightFrac: 0.26,
+        innerAlpha: 0.32,
+        outerAlpha: 0.16,
+      },
+    },
   },
 
   sayes3d: {
-    worldWidth: 130, // billboard world size (same absolute units as road3d.roadWidth)
-    worldHeight: 260,
+    worldWidth: 320, // billboard world size (same absolute units as road3d.roadWidth)
+    worldHeight: 640,
     maxScale: 2.6, // clamps projected size so a very close sayes doesn't blow up
     spawnZ: 9000, // world-z distance ahead of the camera at spawn (~4s approach at stage 1 speed)
     sidewalkX: 1.2, // spawn lateral position on the sidewalk, in road units
-    grabReach: 0.01, // road units beyond the car's half-width that still counts as a grab — basically touching
+    grabReach: 0.00, // road units beyond the car's half-width that still counts as a grab — basically touching
     // Beyond grabReach, a sayes who passes within this much more and never
     // makes contact triggers a "قربت!" near-miss popup (no money change).
     nearMissDistance: 0.12,
@@ -148,6 +186,18 @@ export const RUNNER_CONFIG = {
       knockReward: 5,
       grabPenalty: 10,
       grabPopupText: 'هات العشرة جنيه!',
+      // Real running-cycle GIFs (public/assets/*.gif), drawn in place of the
+      // plain rectangle; falls back to the rectangle if any fails to load.
+      sprite: {
+        straightKey: 'sayes1-straight',
+        leftKey: 'sayes1-left',
+        rightKey: 'sayes1-right',
+        straightUrl: '/assets/sayes-1-straight.gif',
+        leftUrl: '/assets/sayes-1-left.gif',
+        rightUrl: '/assets/sayes-1-right.gif',
+        directionThreshold: 0.05, // |vx| (road units/sec) to leave the straight frame
+        directionHysteresis: 0.02,
+      },
     },
     moallemSayed: {
       name: 'المعلم سيد',
@@ -168,52 +218,54 @@ export const RUNNER_CONFIG = {
     },
   },
 
-  /** Time-based stages, played in order. `durationMs` excludes the intro banner. */
+  /** Distance-based stages, played in order (`distance` is in road3d world-z
+   * units — a fixed finish line, not a timer, so driving faster ends it
+   * sooner). Spawn cadences are distance-based too, for the same reason. */
   stages: [
     {
       key: 'street1',
       name: 'شارع سيد',
       bannerText: 'شارع سيد',
-      durationMs: 60000,
+      distance: 132000,
       sayesType: 'sayed',
       aimMode: 'lastKnown', // steps toward where the car WAS when he spawned
-      spawnIntervalMs: 1800,
-      roadSpeedMult: 1,
+      spawnIntervalDist: 3960,
+      roadSpeedMult: 1, // defines this stage's cruise speed, for the min/max speed band
       doubleSpawnChance: 0,
       waitChance: 0,
       waitMsRange: [0, 0],
-      trafficIntervalMs: 3200, // a few traffic cars
-      microbusIntervalMs: 0, // microbus starts at stage 2
+      trafficIntervalDist: 7040, // a few traffic cars
+      microbusIntervalDist: 0, // microbus starts at stage 2
     },
     {
       key: 'street2',
       name: 'شارع المعلم سيد',
       bannerText: 'شارع المعلم سيد',
-      durationMs: 60000,
+      distance: 171600,
       sayesType: 'moallemSayed',
       aimMode: 'lead', // aims at the car's predicted position
-      spawnIntervalMs: 1100,
+      spawnIntervalDist: 3146,
       roadSpeedMult: 1.3,
       doubleSpawnChance: 0.3, // pincers: "sometimes" — one from each side, each aiming at a different window
       waitChance: 0,
       waitMsRange: [0, 0],
-      trafficIntervalMs: 2000, // more traffic
-      microbusIntervalMs: 9000,
+      trafficIntervalDist: 5720, // more traffic
+      microbusIntervalDist: 25740,
     },
     {
       key: 'street3',
       name: 'شارع الحاج سيد',
       bannerText: 'شارع الحاج سيد',
-      durationMs: 60000,
+      distance: 211200,
       sayesType: 'haggSayed',
       aimMode: 'lead',
-      spawnIntervalMs: 800,
+      spawnIntervalDist: 2816,
       roadSpeedMult: 1.6,
       doubleSpawnChance: 0.55, // pincers: "often"
       waitChance: 0.4, // sometimes waits at the curb, then dashes
       waitMsRange: [300, 800], // at most 0.8s at the curb
-      trafficIntervalMs: 1300, // most traffic
-      microbusIntervalMs: 6500,
+      trafficIntervalDist: 4576, // most traffic
+      microbusIntervalDist: 22880,
     },
   ],
 

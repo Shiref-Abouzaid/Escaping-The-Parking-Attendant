@@ -2,12 +2,26 @@ import Phaser from 'phaser'
 import { RUNNER_CONFIG, CANVAS_WIDTH, CANVAS_HEIGHT } from '../runnerConfig.js'
 import { EventBus } from '../EventBus.js'
 import { buildSegments, drawSegment, colorPalette } from '../road3d.js'
+import { decodeGif } from '../gifDecoder.js'
 
 const DEBUG = new URLSearchParams(window.location.search).get('debug') === '1'
 
 export class RunnerScene extends Phaser.Scene {
   constructor() {
     super('Runner')
+  }
+
+  preload() {
+    const sprite = RUNNER_CONFIG.car3d.sprite
+    this.spriteLoadFailed = { straight: false, left: false, right: false }
+    this.load.on('loaderror', (file) => {
+      if (file.key === sprite.straightKey) this.spriteLoadFailed.straight = true
+      else if (file.key === sprite.leftKey) this.spriteLoadFailed.left = true
+      else if (file.key === sprite.rightKey) this.spriteLoadFailed.right = true
+    })
+    this.load.image(sprite.straightKey, sprite.straightUrl)
+    this.load.image(sprite.leftKey, sprite.leftUrl)
+    this.load.image(sprite.rightKey, sprite.rightUrl)
   }
 
   create() {
@@ -25,16 +39,16 @@ export class RunnerScene extends Phaser.Scene {
     this.wallet = cfg.wallet.start
     this.knocked = 0
     this.stageIndex = 0
-    this.stageElapsed = 0
-    this.spawnTimer = 400
-    this.hazardSpawnTimer = 2000
-    this.trafficSpawnTimer = 1500
-    this.microbusSpawnTimer = 4000
+    this.stageDistance = 0
+    this.totalElapsedMs = 0
+    this.spawnTimer = 880
+    this.hazardSpawnTimer = 4400
+    this.trafficSpawnTimer = 3300
+    this.microbusSpawnTimer = 8800
     this.carX = 0
-    this.carXPrev = 0
-    this.estimatedCarVX = 0
-    this.dragTargetX = null
-    this.debugPointerPct = null
+    this.carVX = 0
+    this.pointerStickX = 0
+    this.pointerStickY = 0
     this.invincibleUntil = 0
     this.wobbleUntil = 0
     this.gameOver = false
@@ -44,6 +58,7 @@ export class RunnerScene extends Phaser.Scene {
 
     this.roadGraphics = this.add.graphics().setDepth(0)
     this.buildCar()
+    this.buildSayesGifTextures()
     this.buildPool()
     this.buildHazardPool()
     this.buildTrafficPool()
@@ -79,8 +94,10 @@ export class RunnerScene extends Phaser.Scene {
 
   buildCar() {
     const cfg = this.cfg.car3d
+    const sprite = cfg.sprite
     this.carScreenX = CANVAS_WIDTH / 2
     this.carScreenY = CANVAS_HEIGHT * cfg.screenBottomPct
+    this.carGroundY = this.carScreenY + cfg.screenHeightPx / 2 // bottom edge of the hitbox — the sprite stands here
 
     const frontH = cfg.screenHeightPx * cfg.frontZoneHeightFrac
     const sideW = cfg.screenWidthPx * cfg.sideZoneWidthFrac
@@ -90,23 +107,104 @@ export class RunnerScene extends Phaser.Scene {
     this.carSideZoneH = cfg.screenHeightPx - frontH
     this.carSideZoneScreenY = this.carScreenY + frontH / 2
 
+    // Soft shadow on the ground line, below the car — two concentric
+    // semi-transparent ellipses stand in for a blurred falloff.
+    const shadowCfg = sprite.shadow
+    const shadowW = cfg.screenWidthPx * shadowCfg.widthFrac
+    const shadowH = cfg.screenWidthPx * shadowCfg.heightFrac
+    this.add
+      .ellipse(this.carScreenX, this.carGroundY, shadowW * 1.3, shadowH * 1.3, shadowCfg.color, shadowCfg.outerAlpha)
+      .setDepth(398)
+    this.add.ellipse(this.carScreenX, this.carGroundY, shadowW, shadowH, shadowCfg.color, shadowCfg.innerAlpha).setDepth(399)
+
+    // Fallback rectangle — used instead of the sprite if any frame failed to load.
+    this.useSprite = !this.spriteLoadFailed.straight && !this.spriteLoadFailed.left && !this.spriteLoadFailed.right
     this.carBody = this.add
       .rectangle(this.carScreenX, this.carScreenY, cfg.screenWidthPx, cfg.screenHeightPx, cfg.colorShades[0])
       .setDepth(400)
+      .setVisible(!this.useSprite)
+
+    // Real car art, bottom-anchored on the ground line, scaled to the
+    // hitbox's on-screen width while keeping the source image's own aspect ratio.
+    this.carFrame = 'straight'
+    this.carSprite = this.add.image(this.carScreenX, this.carGroundY, sprite.straightKey).setOrigin(0.5, 1).setDepth(400)
+    if (this.useSprite) {
+      const scale = cfg.screenWidthPx / this.textures.get(sprite.straightKey).getSourceImage().width
+      this.carSprite.setScale(scale)
+    } else {
+      this.carSprite.setVisible(false)
+    }
+
+    // Front/window zones: invisible in normal play, outline-only in ?debug=1
+    // (so they can be compared against the sprite's own window/bumper).
     this.frontZoneRect = this.add
-      .rectangle(this.carScreenX, this.carFrontZoneScreenY, cfg.screenWidthPx, frontH, cfg.frontZoneColor)
+      .rectangle(this.carScreenX, this.carFrontZoneScreenY, cfg.screenWidthPx, frontH, cfg.frontZoneColor, 0)
       .setDepth(401)
     this.leftZoneRect = this.add
-      .rectangle(this.carScreenX - cfg.screenWidthPx / 2 + sideW / 2, this.carSideZoneScreenY, sideW, this.carSideZoneH, cfg.sideZoneColor)
+      .rectangle(this.carScreenX - cfg.screenWidthPx / 2 + sideW / 2, this.carSideZoneScreenY, sideW, this.carSideZoneH, cfg.sideZoneColor, 0)
       .setDepth(401)
     this.rightZoneRect = this.add
-      .rectangle(this.carScreenX + cfg.screenWidthPx / 2 - sideW / 2, this.carSideZoneScreenY, sideW, this.carSideZoneH, cfg.sideZoneColor)
+      .rectangle(this.carScreenX + cfg.screenWidthPx / 2 - sideW / 2, this.carSideZoneScreenY, sideW, this.carSideZoneH, cfg.sideZoneColor, 0)
       .setDepth(401)
 
     if (DEBUG) {
-      for (const r of [this.carBody, this.frontZoneRect, this.leftZoneRect, this.rightZoneRect]) {
-        r.setStrokeStyle(1, 0xffffff, 0.9)
+      this.frontZoneRect.setStrokeStyle(1, cfg.frontZoneColor, 1)
+      this.leftZoneRect.setStrokeStyle(1, cfg.sideZoneColor, 1)
+      this.rightZoneRect.setStrokeStyle(1, cfg.sideZoneColor, 1)
+      if (!this.useSprite) this.carBody.setStrokeStyle(1, 0xffffff, 0.9)
+    }
+  }
+
+  /** Phaser can't decode animated GIFs itself, and the obvious trick — a
+   * hidden <img> the browser animates natively, copied onto a CanvasTexture
+   * each tick — turned out to silently freeze on frame 1 once a Phaser WebGL
+   * canvas is also active on the page. So each GIF is decoded ourselves
+   * (gifDecoder.js) into plain RGBA frames with their own delay, and played
+   * back on our own clock in updateSayesGifAnim. Any sayesType without a
+   * `sprite` config (or whose GIFs fail to fetch/decode) keeps its rectangle. */
+  buildSayesGifTextures() {
+    this.gifSprites = {} // typeKey -> { straight/left/right: { texture, frames, frameIndex, frameElapsedMs, loaded, failed } }
+    this.gifSpritesReady = {} // typeKey -> bool, true once all 3 of its frames resolved (loaded or failed) and none failed
+
+    for (const [typeKey, typeDef] of Object.entries(this.cfg.sayesTypes)) {
+      const spriteCfg = typeDef.sprite
+      if (!spriteCfg) continue
+      const dirs = ['straight', 'left', 'right']
+      const entries = {}
+      let pending = dirs.length
+      const checkDone = () => {
+        pending -= 1
+        if (pending > 0) return
+        this.gifSpritesReady[typeKey] = dirs.every((d) => entries[d].loaded && !entries[d].failed)
       }
+      for (const dir of dirs) {
+        const key = spriteCfg[`${dir}Key`]
+        const entry = { texture: null, frames: null, frameIndex: 0, frameElapsedMs: 0, loaded: false, failed: false }
+        entries[dir] = entry
+        fetch(spriteCfg[`${dir}Url`])
+          .then((res) => {
+            if (!res.ok) throw new Error(`fetch failed: ${res.status}`)
+            return res.arrayBuffer()
+          })
+          .then((buf) => {
+            const decoded = decodeGif(buf)
+            entry.texture = this.textures.createCanvas(key, decoded.width, decoded.height)
+            entry.frames = decoded.frames.map((f) => ({
+              imageData: new ImageData(f.data, decoded.width, decoded.height),
+              delayMs: f.delayMs,
+            }))
+            entry.loaded = true
+            entry.texture.context.putImageData(entry.frames[0].imageData, 0, 0)
+            entry.texture.refresh()
+            checkDone()
+          })
+          .catch(() => {
+            entry.failed = true
+            checkDone()
+          })
+      }
+      this.gifSprites[typeKey] = entries
+      this.gifSpritesReady[typeKey] = false
     }
   }
 
@@ -118,8 +216,13 @@ export class RunnerScene extends Phaser.Scene {
       rect.setVisible(false)
       rect.setDepth(1)
       if (DEBUG) rect.setStrokeStyle(1, 0xffffff, 0.9)
+      // Shown instead of `rect` for a type with a ready GIF sprite (see
+      // buildSayesGifTextures); texture is set for real once a type is chosen.
+      const spriteImg = this.add.image(-999, -999, '__DEFAULT').setVisible(false).setDepth(1)
       this.sayesPool.push({
         rect,
+        spriteImg,
+        spriteFrame: 'straight',
         point: { world: { x: 0, y: 0, z: 0 }, camera: {}, screen: {} },
         active: false,
         state: 'idle', // 'idle' | 'waiting' | 'running' | 'knocked' | 'grabbed'
@@ -234,47 +337,53 @@ export class RunnerScene extends Phaser.Scene {
   }
 
   setupInput() {
-    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,A,D')
+    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,A,D,UP,DOWN,W,S')
   }
 
   setupEventBusListeners() {
-    // Absolute mapping: the finger's raw x fraction (0..1 across the game
-    // width) maps onto the full drivable road, edgeMargin inset on each side.
-    this.onSteerPointer = (pct) => {
-      this.debugPointerPct = pct
-      const steering = this.cfg.steering
-      const limit = 1 - this.cfg.car3d.roadEdgeMargin
-      const t = Phaser.Math.Clamp((pct - steering.edgeMargin) / (1 - 2 * steering.edgeMargin), 0, 1)
-      this.dragTargetX = -limit + t * (2 * limit)
+    // The floating joystick reports its knob offset as normalized stickX/stickY
+    // (-1..1 each), already dead-zoned and clamped on the React side.
+    this.onJoystickMove = ({ x, y }) => {
+      this.pointerStickX = x
+      this.pointerStickY = y
     }
-    EventBus.on('steer-pointer', this.onSteerPointer)
+    this.onJoystickEnd = () => {
+      this.pointerStickX = 0
+      this.pointerStickY = 0
+    }
+    EventBus.on('joystick-move', this.onJoystickMove)
+    EventBus.on('joystick-end', this.onJoystickEnd)
   }
 
   handleShutdown() {
-    EventBus.off('steer-pointer', this.onSteerPointer)
+    EventBus.off('joystick-move', this.onJoystickMove)
+    EventBus.off('joystick-end', this.onJoystickEnd)
   }
 
   startStage(index) {
     this.stageIndex = index
-    this.stageElapsed = 0
-    this.spawnTimer = 400
-    if (index === 0) this.hazardSpawnTimer = 2000
+    this.stageDistance = 0
+    this.spawnTimer = 880
+    if (index === 0) this.hazardSpawnTimer = 4400
     const stage = this.cfg.stages[index]
+    // Reset to this stage's cruise speed; the player steers it from there.
+    this.currentSpeed = this.cfg.road3d.speed * stage.roadSpeedMult
     EventBus.emit('stage-banner', stage.bannerText)
     this.emitHud()
   }
 
   emitHud() {
     const stages = this.cfg.stages
-    const totalDuration = stages.reduce((sum, s) => sum + s.durationMs, 0)
-    const completedDuration = stages.slice(0, this.stageIndex).reduce((sum, s) => sum + s.durationMs, 0)
-    const progress = Math.min(1, (completedDuration + this.stageElapsed) / totalDuration)
+    const totalDistance = stages.reduce((sum, s) => sum + s.distance, 0)
+    const completedDistance = stages.slice(0, this.stageIndex).reduce((sum, s) => sum + s.distance, 0)
+    const progress = Math.min(1, (completedDistance + this.stageDistance) / totalDistance)
     EventBus.emit('hud', {
       wallet: this.wallet,
       knocked: this.knocked,
       stageIndex: this.stageIndex,
       stageName: stages[this.stageIndex].name,
       progress,
+      kmh: Math.round(this.currentSpeed * this.cfg.speed.kmhScale),
     })
   }
 
@@ -361,6 +470,9 @@ export class RunnerScene extends Phaser.Scene {
     slot.rect.setVisible(false)
     slot.rect.setAlpha(1)
     slot.rect.setAngle(0)
+    slot.spriteImg.setVisible(false)
+    slot.spriteImg.setAlpha(1)
+    slot.spriteImg.setAngle(0)
   }
 
   /** A sayes aims at the car's WINDOW line on the side he's coming from —
@@ -374,7 +486,7 @@ export class RunnerScene extends Phaser.Scene {
     if (stage.aimMode === 'lead') {
       const relZ = slot.worldZ - this.position
       const travelTime = relZ / this.currentSpeed
-      carRef = this.carX + this.estimatedCarVX * travelTime
+      carRef = this.carX + this.carVX * travelTime
     }
     return Phaser.Math.Clamp(carRef + side * windowDelta, -1.3, 1.3)
   }
@@ -423,6 +535,12 @@ export class RunnerScene extends Phaser.Scene {
     slot.rect.setAlpha(1)
     slot.rect.setAngle(0)
     slot.rect.setVisible(true)
+    slot.spriteFrame = 'straight'
+    slot.spriteImg.setAlpha(1)
+    slot.spriteImg.setAngle(0)
+    if (typeDef.sprite && this.gifSpritesReady[slot.type]) {
+      slot.spriteImg.setTexture(typeDef.sprite.straightKey)
+    }
 
     if (Math.random() < stage.waitChance) {
       slot.state = 'waiting'
@@ -433,12 +551,12 @@ export class RunnerScene extends Phaser.Scene {
     }
   }
 
-  updateSpawning(delta) {
+  updateSpawning(distanceDelta) {
     if (this.gameOver) return
-    this.spawnTimer -= delta
+    this.spawnTimer -= distanceDelta
     if (this.spawnTimer > 0) return
     const stage = this.cfg.stages[this.stageIndex]
-    this.spawnTimer = stage.spawnIntervalMs
+    this.spawnTimer = stage.spawnIntervalDist
     const firstSide = Math.random() < 0.5 ? 'left' : 'right'
     this.spawnSayes(firstSide)
     if (Math.random() < stage.doubleSpawnChance) {
@@ -564,13 +682,13 @@ export class RunnerScene extends Phaser.Scene {
     }
   }
 
-  updateHazardSpawning(delta) {
+  updateHazardSpawning(distanceDelta) {
     if (this.gameOver) return
     if (!this.cfg.hazards.activeStages.includes(this.stageIndex)) return
-    this.hazardSpawnTimer -= delta
+    this.hazardSpawnTimer -= distanceDelta
     if (this.hazardSpawnTimer > 0) return
     const stage = this.cfg.stages[this.stageIndex]
-    this.hazardSpawnTimer = stage.spawnIntervalMs * this.cfg.hazards.spawnRatio
+    this.hazardSpawnTimer = stage.spawnIntervalDist * this.cfg.hazards.spawnRatio
     this.spawnHazard()
   }
 
@@ -597,13 +715,13 @@ export class RunnerScene extends Phaser.Scene {
     slot.rect.setVisible(true)
   }
 
-  updateTrafficSpawning(delta) {
+  updateTrafficSpawning(distanceDelta) {
     if (this.gameOver) return
     const stage = this.cfg.stages[this.stageIndex]
-    if (!stage.trafficIntervalMs) return
-    this.trafficSpawnTimer -= delta
+    if (!stage.trafficIntervalDist) return
+    this.trafficSpawnTimer -= distanceDelta
     if (this.trafficSpawnTimer > 0) return
-    this.trafficSpawnTimer = stage.trafficIntervalMs
+    this.trafficSpawnTimer = stage.trafficIntervalDist
     this.spawnTraffic()
   }
 
@@ -642,13 +760,13 @@ export class RunnerScene extends Phaser.Scene {
     slot.rectBrake.setFillStyle(cfg.brakeLightOffColor)
   }
 
-  updateMicrobusSpawning(delta) {
+  updateMicrobusSpawning(distanceDelta) {
     if (this.gameOver) return
     const stage = this.cfg.stages[this.stageIndex]
-    if (!stage.microbusIntervalMs) return
-    this.microbusSpawnTimer -= delta
+    if (!stage.microbusIntervalDist) return
+    this.microbusSpawnTimer -= distanceDelta
     if (this.microbusSpawnTimer > 0) return
-    this.microbusSpawnTimer = stage.microbusIntervalMs
+    this.microbusSpawnTimer = stage.microbusIntervalDist
     this.spawnMicrobus()
   }
 
@@ -691,7 +809,7 @@ export class RunnerScene extends Phaser.Scene {
 
   bounceCar(durationMs) {
     this.tweens.add({
-      targets: [this.carBody, this.frontZoneRect, this.leftZoneRect, this.rightZoneRect],
+      targets: [this.carBody, this.carSprite, this.frontZoneRect, this.leftZoneRect, this.rightZoneRect],
       y: '+=6',
       duration: durationMs / 2,
       yoyo: true,
@@ -703,7 +821,7 @@ export class RunnerScene extends Phaser.Scene {
    * bounce — reinforces that steering is damped right now (knockWobbleTime). */
   shakeCarWobble() {
     this.tweens.add({
-      targets: [this.carBody, this.frontZoneRect, this.leftZoneRect, this.rightZoneRect],
+      targets: [this.carBody, this.carSprite, this.frontZoneRect, this.leftZoneRect, this.rightZoneRect],
       x: '+=5',
       duration: 45,
       yoyo: true,
@@ -1119,11 +1237,12 @@ export class RunnerScene extends Phaser.Scene {
     this.spawnCoinBurst(slot.rect.x, slot.rect.y)
     slot.rect.setDepth(1000)
     slot.rect.setFillStyle(0xffffff)
+    slot.spriteImg.setDepth(1000)
     this.time.delayedCall(this.cfg.knockedFlashMs, () => {
       if (!slot.active) return
       const dir = slot.rect.x < this.carScreenX ? -1 : 1
       this.tweens.add({
-        targets: slot.rect,
+        targets: [slot.rect, slot.spriteImg],
         x: slot.rect.x + dir * 90,
         y: slot.rect.y - 110,
         angle: 540,
@@ -1150,15 +1269,18 @@ export class RunnerScene extends Phaser.Scene {
 
     slot.state = 'grabbed'
     slot.rect.setDepth(1000)
+    slot.spriteImg.setDepth(1000)
     const cfg = this.cfg.car3d
     const sideX = this.carScreenX + (slot.lastSide === 'left' ? -1 : 1) * (cfg.screenWidthPx / 2)
     slot.rect.setPosition(sideX, this.carSideZoneScreenY)
     slot.rect.setSize(cfg.screenWidthPx * 0.5, this.carSideZoneH)
+    slot.spriteImg.setPosition(sideX, this.carSideZoneScreenY)
+    slot.spriteImg.setDisplaySize(cfg.screenWidthPx * 0.5, this.carSideZoneH)
 
     this.time.delayedCall(this.cfg.grabStickMs, () => {
       if (!slot.active) return
       this.tweens.add({
-        targets: slot.rect,
+        targets: [slot.rect, slot.spriteImg],
         alpha: 0,
         duration: this.cfg.grabFadeMs,
         onComplete: () => this.releaseSayes(slot),
@@ -1247,9 +1369,47 @@ export class RunnerScene extends Phaser.Scene {
       const sizeScale = Math.min(slot.point.screen.scale, cfg.sayes3d.maxScale)
       const w = Math.max(2, (sizeScale * cfg.sayes3d.worldWidth * CANVAS_WIDTH) / 2)
       const h = Math.max(2, (sizeScale * cfg.sayes3d.worldHeight * CANVAS_WIDTH) / 2)
+      const depth = 100000 / (slot.point.camera.z + 1)
       slot.rect.setPosition(slot.point.screen.x, slot.point.screen.y)
       slot.rect.setSize(w, h)
-      slot.rect.setDepth(100000 / (slot.point.camera.z + 1))
+      slot.rect.setDepth(depth)
+
+      const typeSpriteCfg = cfg.sayesTypes[slot.type].sprite
+      const useGifSprite = typeSpriteCfg && this.gifSpritesReady[slot.type]
+      if (useGifSprite) {
+        // Direction frame from his OWN lateral movement (vx), with the same
+        // hysteresis trick as the car's steering frame — avoids flicker right
+        // at the threshold (though vx barely changes mid-run for this type).
+        // Only evaluated while actually running — vx is meaningless pre-aim.
+        if (slot.state === 'running') {
+          const enter = typeSpriteCfg.directionThreshold
+          const exit = typeSpriteCfg.directionThreshold - typeSpriteCfg.directionHysteresis
+          let frame = slot.spriteFrame
+          if (frame === 'straight') {
+            if (slot.vx < -enter) frame = 'left'
+            else if (slot.vx > enter) frame = 'right'
+          } else if (frame === 'left') {
+            if (slot.vx > enter) frame = 'right'
+            else if (slot.vx > -exit) frame = 'straight'
+          } else if (frame === 'right') {
+            if (slot.vx < -enter) frame = 'left'
+            else if (slot.vx < exit) frame = 'straight'
+          }
+          if (frame !== slot.spriteFrame) {
+            slot.spriteFrame = frame
+            const key = frame === 'left' ? typeSpriteCfg.leftKey : frame === 'right' ? typeSpriteCfg.rightKey : typeSpriteCfg.straightKey
+            slot.spriteImg.setTexture(key)
+          }
+        }
+        slot.spriteImg.setPosition(slot.point.screen.x, slot.point.screen.y)
+        slot.spriteImg.setDisplaySize(w, h)
+        slot.spriteImg.setDepth(depth)
+        slot.spriteImg.setVisible(true)
+        slot.rect.setVisible(false)
+      } else {
+        slot.spriteImg.setVisible(false)
+        slot.rect.setVisible(true)
+      }
       // No screen-bounds cleanup here: the ground-plane projection's y grows
       // without bound as dz -> 0 (correctly — it's "below" the visible frame),
       // so a naive y-bounds check would release a sayes before he ever reaches
@@ -1260,33 +1420,43 @@ export class RunnerScene extends Phaser.Scene {
 
   updateCar(dt) {
     const cfg = this.cfg.car3d
-    const steering = this.cfg.steering
+    const steerCfg = this.cfg.steering
+    const speedCfg = this.cfg.speed
+    const joyCfg = this.cfg.joystick
+
+    // Keyboard drives the same two virtual-stick axes as the joystick; a held
+    // key overrides that axis at full deflection, otherwise the joystick's
+    // (possibly zero) reading is used — so touch and keys never fight.
     const left = this.keys.LEFT.isDown || this.keys.A.isDown
     const right = this.keys.RIGHT.isDown || this.keys.D.isDown
-    const keyboardDir = (right ? 1 : 0) - (left ? 1 : 0)
-    const limit = 1 - cfg.roadEdgeMargin
+    const up = this.keys.UP.isDown || this.keys.W.isDown
+    const down = this.keys.DOWN.isDown || this.keys.S.isDown
+    const kbX = (right ? 1 : 0) - (left ? 1 : 0)
+    const kbY = (down ? 1 : 0) - (up ? 1 : 0) // +1 = pull down (brake), -1 = push up (accelerate)
+    const stickX = kbX !== 0 ? kbX : this.pointerStickX
+    const stickY = kbY !== 0 ? kbY : this.pointerStickY
+
     // Right after a knock the car shakes and steering is damped briefly —
     // chaining knocks is risky, since you're sluggish right when the next
     // sayes might already be closing in.
     const damp = this.time.now < this.wobbleUntil ? cfg.knockWobbleDamp : 1
 
-    if (keyboardDir !== 0) {
-      // Constant speed while held, stops immediately on release — no momentum.
-      this.carX = Phaser.Math.Clamp(this.carX + keyboardDir * steering.keyboardSteerSpeed * damp * dt, -limit, limit)
-      this.dragTargetX = this.carX // keep the drag baseline in sync for when a drag starts next
-    } else if (this.dragTargetX != null) {
-      // Glides toward the finger's mapped target at a constant speed — no
-      // momentum, no overshoot — rather than easing in, so the car reaches
-      // an edge tap promptly instead of crawling there.
-      const diff = this.dragTargetX - this.carX
-      const maxStep = steering.followSpeed * damp * dt
-      if (Math.abs(diff) <= maxStep) this.carX = this.dragTargetX
-      else this.carX += Math.sign(diff) * maxStep
-    }
+    // --- Horizontal axis: lateral SPEED (no momentum/drift) ---
+    const dzX = joyCfg.deadZoneX
+    const xMagRaw = Math.abs(stickX) <= dzX ? 0 : (Math.abs(stickX) - dzX) / (1 - dzX)
+    const xMag = Math.min(1, xMagRaw) * Math.sign(stickX)
+    const targetVX = steerCfg.maxSteerSpeed * xMag
+    const maxLateralAccel = steerCfg.maxSteerSpeed / steerCfg.lateralResponseTime
+    const vxDiff = targetVX - this.carVX
+    const vxStep = maxLateralAccel * damp * dt
+    if (Math.abs(vxDiff) <= vxStep) this.carVX = targetVX
+    else this.carVX += Math.sign(vxDiff) * vxStep
+
+    const limit = 1 - cfg.roadEdgeMargin
+    this.carX += this.carVX * dt
 
     // Centrifugal nudge from whatever segment the car is on right now — a
-    // direct position offset (there's no steering velocity left to push on).
-    // Visual-only by default: road3d.curve.pushStrength is 0.
+    // direct position offset. Visual-only by default: road3d.curve.pushStrength is 0.
     const road3d = this.cfg.road3d
     const segLen = road3d.segmentLength
     const totalSeg = this.segments.length
@@ -1294,28 +1464,67 @@ export class RunnerScene extends Phaser.Scene {
     const speedFrac = this.currentSpeed / road3d.speed
     this.carX += (curSeg.curve / road3d.curve.maxCurve) * road3d.curve.pushStrength * speedFrac * dt
 
+    if (this.carX <= -limit || this.carX >= limit) this.carVX = 0 // stop pressing into the edge
     this.carX = Phaser.Math.Clamp(this.carX, -limit, limit)
 
-    // Smoothed velocity estimate for AI "lead" targeting only — not physics.
-    const rawVX = dt > 0 ? (this.carX - this.carXPrev) / dt : 0
-    this.estimatedCarVX += (rawVX - this.estimatedCarVX) * Math.min(1, 6 * dt)
-    this.carXPrev = this.carX
+    // --- Sprite frame from the steering input, with hysteresis so it
+    // doesn't flicker between frames right at the threshold. ---
+    if (this.useSprite) {
+      const sprite = cfg.sprite
+      const enter = sprite.frameThreshold
+      const exit = sprite.frameThreshold - sprite.frameHysteresis
+      let frame = this.carFrame
+      if (frame === 'straight') {
+        if (stickX < -enter) frame = 'left'
+        else if (stickX > enter) frame = 'right'
+      } else if (frame === 'left') {
+        if (stickX > enter) frame = 'right'
+        else if (stickX > -exit) frame = 'straight'
+      } else if (frame === 'right') {
+        if (stickX < -enter) frame = 'left'
+        else if (stickX < exit) frame = 'straight'
+      }
+      if (frame !== this.carFrame) {
+        this.carFrame = frame
+        const key = frame === 'left' ? sprite.leftKey : frame === 'right' ? sprite.rightKey : sprite.straightKey
+        this.carSprite.setTexture(key)
+      }
+    }
+
+    // --- Vertical axis: SPEED (push accelerates, pull brakes, center holds) ---
+    const stage = this.cfg.stages[this.stageIndex]
+    const cruiseSpeed = road3d.speed * stage.roadSpeedMult
+    const minSpeed = cruiseSpeed * speedCfg.minSpeedFrac
+    const maxSpeed = cruiseSpeed * speedCfg.maxSpeedMult
+    const dzY = joyCfg.deadZoneY
+    if (stickY < -dzY) {
+      const mag = (Math.abs(stickY) - dzY) / (1 - dzY)
+      this.currentSpeed += speedCfg.accelRate * mag * dt
+    } else if (stickY > dzY) {
+      const mag = (stickY - dzY) / (1 - dzY)
+      this.currentSpeed -= speedCfg.brakeRate * mag * dt
+    }
+    this.currentSpeed = Phaser.Math.Clamp(this.currentSpeed, minSpeed, maxSpeed)
 
     const blinking = this.time.now < this.invincibleUntil
     const visible = !blinking || Math.floor(this.time.now / this.cfg.invincibilityBlinkMs) % 2 === 0
-    this.carBody.setVisible(visible)
+    this.carBody.setVisible(!this.useSprite && visible)
+    this.carSprite.setVisible(this.useSprite && visible)
     this.frontZoneRect.setVisible(visible)
     this.leftZoneRect.setVisible(visible)
     this.rightZoneRect.setVisible(visible)
   }
 
   updateAnim(dt) {
+    this.updateSayesGifAnim(dt)
     this.animClock += dt * 1000
     if (this.animClock < this.cfg.animFrameMs) return
     this.animClock = 0
     this.animIndex += 1
-    const carShades = this.cfg.car3d.colorShades
-    this.carBody.setFillStyle(carShades[this.animIndex % carShades.length])
+    if (!this.useSprite) {
+      const carShades = this.cfg.car3d.colorShades
+      this.carBody.setFillStyle(carShades[this.animIndex % carShades.length])
+    }
     for (const slot of this.sayesPool) {
       if (!slot.active || (slot.state !== 'running' && slot.state !== 'waiting')) continue
       const shades = this.cfg.sayesTypes[slot.type].colorShades
@@ -1333,6 +1542,27 @@ export class RunnerScene extends Phaser.Scene {
     }
   }
 
+  /** Advances each loaded GIF's own decoded frame on its own delay (from the
+   * file itself), independent of the animFrameMs throttle above — driven
+   * entirely by our own clock rather than the browser's native <img> GIF
+   * timer, which this project found goes silently stuck on frame 1 once a
+   * Phaser WebGL canvas is also active on the page. Every pooled sayes slot
+   * using that texture key updates together, same as the color-cycle sayes. */
+  updateSayesGifAnim(dt) {
+    for (const entries of Object.values(this.gifSprites)) {
+      for (const entry of Object.values(entries)) {
+        if (!entry.loaded || entry.frames.length <= 1) continue
+        entry.frameElapsedMs += dt * 1000
+        const current = entry.frames[entry.frameIndex]
+        if (entry.frameElapsedMs < current.delayMs) continue
+        entry.frameElapsedMs -= current.delayMs
+        entry.frameIndex = (entry.frameIndex + 1) % entry.frames.length
+        entry.texture.context.putImageData(entry.frames[entry.frameIndex].imageData, 0, 0)
+        entry.texture.refresh()
+      }
+    }
+  }
+
   triggerLose() {
     if (this.gameOver) return
     this.gameOver = true
@@ -1342,7 +1572,7 @@ export class RunnerScene extends Phaser.Scene {
   triggerWin() {
     if (this.gameOver) return
     this.gameOver = true
-    EventBus.emit('win', { money: this.wallet, knocked: this.knocked })
+    EventBus.emit('win', { money: this.wallet, knocked: this.knocked, timeMs: this.totalElapsedMs })
   }
 
   update(time, delta) {
@@ -1350,15 +1580,15 @@ export class RunnerScene extends Phaser.Scene {
     const dt = Math.min(delta, 50) / 1000 // clamp a huge delta (e.g. tab just became visible again)
 
     const stage = this.cfg.stages[this.stageIndex]
-    this.currentSpeed = this.cfg.road3d.speed * stage.roadSpeedMult
 
-    this.updateCar(dt)
-    this.position += this.currentSpeed * dt
+    this.updateCar(dt) // also manages currentSpeed (throttle/brake) and carX/carVX (steering)
+    const distThisFrame = this.currentSpeed * dt
+    this.position += distThisFrame
     this.renderRoad()
-    this.updateSpawning(delta)
-    this.updateHazardSpawning(delta)
-    this.updateTrafficSpawning(delta)
-    this.updateMicrobusSpawning(delta)
+    this.updateSpawning(distThisFrame)
+    this.updateHazardSpawning(distThisFrame)
+    this.updateTrafficSpawning(distThisFrame)
+    this.updateMicrobusSpawning(distThisFrame)
     this.updateSayes(dt)
     this.updateHazards()
     this.updateTraffic(dt)
@@ -1366,8 +1596,9 @@ export class RunnerScene extends Phaser.Scene {
     this.updatePassengers(dt)
     this.updateAnim(dt)
 
-    this.stageElapsed += delta
-    if (this.stageElapsed >= stage.durationMs) {
+    this.stageDistance += distThisFrame
+    this.totalElapsedMs += delta
+    if (this.stageDistance >= stage.distance) {
       if (this.stageIndex < this.cfg.stages.length - 1) {
         this.startStage(this.stageIndex + 1)
       } else {
@@ -1384,8 +1615,8 @@ export class RunnerScene extends Phaser.Scene {
 
     if (DEBUG && this.debugText) {
       const fps = Math.round(this.game.loop.actualFps)
-      const pctText = this.debugPointerPct == null ? '-' : this.debugPointerPct.toFixed(2)
-      let text = `FPS ${fps}  pct ${pctText}  carX ${this.carX.toFixed(2)}`
+      const kmh = Math.round(this.currentSpeed * this.cfg.speed.kmhScale)
+      let text = `FPS ${fps}  stickX ${this.pointerStickX.toFixed(2)}  stickY ${this.pointerStickY.toFixed(2)}  carX ${this.carX.toFixed(2)}  kmh ${kmh}  dist ${Math.round(this.stageDistance)}/${stage.distance}`
       for (const slot of this.sayesPool) {
         if (!slot.active) continue
         text += `\n${slot.type ?? '?'} ${slot.state} x${slot.x.toFixed(2)}->${slot.targetX.toFixed(2)} vx${slot.vx.toFixed(2)}`

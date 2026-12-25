@@ -2,7 +2,7 @@ import './RunnerHud.css'
 import { PixelBadge } from '../components/PixelBadge.jsx'
 import { PixelIconButton } from '../components/PixelIconButton.jsx'
 
-export function RunnerHud({ wallet, knocked, progress, banner, popupText, floatingPopups, onHome }) {
+export function RunnerHud({ wallet, knocked, progress, kmh, banner, popupText, floatingPopups, onHome }) {
   return (
     <>
       <div className="runner-hud__top">
@@ -10,6 +10,9 @@ export function RunnerHud({ wallet, knocked, progress, banner, popupText, floati
         <div className="runner-hud__badges">
           <PixelBadge variant="pink">💰 {wallet} جنيه</PixelBadge>
           <PixelBadge variant="purple">ضرب {knocked}</PixelBadge>
+          <PixelBadge variant="sky" className="runner-hud__speedometer">
+            {kmh ?? 0} كم/س
+          </PixelBadge>
         </div>
       </div>
 

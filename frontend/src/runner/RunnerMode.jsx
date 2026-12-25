@@ -6,10 +6,10 @@ import { EventBus } from './EventBus.js'
 import { RUNNER_CONFIG, CANVAS_WIDTH, CANVAS_HEIGHT } from './runnerConfig.js'
 import { getBestScore, saveBestScore } from './bestScore.js'
 import { RunnerHud } from './RunnerHud.jsx'
-import { RunnerDragLayer } from './RunnerDragLayer.jsx'
+import { RunnerJoystick } from './RunnerJoystick.jsx'
 import { RunnerLoseScreen, RunnerWinScreen } from './RunnerEndScreens.jsx'
 
-const INITIAL_HUD = { wallet: RUNNER_CONFIG.wallet.start, knocked: 0, progress: 0 }
+const INITIAL_HUD = { wallet: RUNNER_CONFIG.wallet.start, knocked: 0, progress: 0, kmh: 0 }
 
 /** Lazy-loaded entry point for "اهرب من السايس" — everything Phaser-related lives below this. */
 export default function RunnerMode({ onExit }) {
@@ -75,7 +75,7 @@ export default function RunnerMode({ onExit }) {
     }
     function handleWin(stats) {
       setWinStats(stats)
-      setBest(saveBestScore(stats.money, stats.knocked))
+      setBest(saveBestScore(stats.money, stats.knocked, stats.timeMs))
       setStatus('won')
     }
     function handleVisibility() {
@@ -118,17 +118,19 @@ export default function RunnerMode({ onExit }) {
         wallet={hud.wallet}
         knocked={hud.knocked}
         progress={hud.progress}
+        kmh={hud.kmh}
         banner={banner}
         popupText={popupText}
         floatingPopups={floatingPopups}
         onHome={onExit}
       />
-      {status === 'playing' && <RunnerDragLayer />}
+      {status === 'playing' && <RunnerJoystick />}
       {status === 'lost' && <RunnerLoseScreen onRetry={handleRetry} onHome={onExit} />}
       {status === 'won' && winStats && (
         <RunnerWinScreen
           money={winStats.money}
           knocked={winStats.knocked}
+          timeMs={winStats.timeMs}
           best={best}
           onRetry={handleRetry}
           onHome={onExit}

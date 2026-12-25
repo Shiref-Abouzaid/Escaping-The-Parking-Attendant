@@ -12,12 +12,15 @@ export function getBestScore() {
   }
 }
 
-/** Better = more money left, then (tie) more sayes knocked. Saves and returns the new best. */
-export function saveBestScore(money, knocked) {
+/** Better = more money left, then (tie) less time, then (tie) more sayes knocked. Saves and returns the new best. */
+export function saveBestScore(money, knocked, timeMs) {
   const current = getBestScore()
   const isBetter =
-    !current || money > current.money || (money === current.money && knocked > current.knocked)
-  const best = isBetter ? { money, knocked } : current
+    !current ||
+    money > current.money ||
+    (money === current.money && (current.timeMs == null || timeMs < current.timeMs)) ||
+    (money === current.money && timeMs === current.timeMs && knocked > current.knocked)
+  const best = isBetter ? { money, knocked, timeMs } : current
   try {
     localStorage.setItem(RUNNER_CONFIG.bestScoreKey, JSON.stringify(best))
   } catch {
